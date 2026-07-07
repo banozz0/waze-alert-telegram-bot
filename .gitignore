@@ -1,0 +1,7 @@
+node_modules/
+.chrome-profile/
+state.json
+config.json
+geocode-cache.json
+*.log
+.DS_Store

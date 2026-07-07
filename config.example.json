@@ -1,0 +1,23 @@
+{
+  "telegram": {
+    "botToken": "PASTE_BOT_TOKEN_FROM_BOTFATHER",
+    "chatId": "PASTE_CHANNEL_OR_GROUP_ID_OR_@channelusername"
+  },
+  "botName": "Traffic Alert",
+  "pollIntervalMinutes": 20,
+  "area": {
+    "name": "Malta",
+    "_comment": "Each frame is a from/to pair; Waze frames a ~0.14x0.30 deg box around them. Two overlapping frames cover the whole island. Dedup is by alert id, so overlap is harmless.",
+    "frames": [
+      { "from": [35.87, 14.42], "to": [35.93, 14.46] },
+      { "from": [35.91, 14.27], "to": [35.96, 14.33] }
+    ]
+  },
+  "alertTypes": ["POLICE", "ACCIDENT", "ROAD_CLOSED", "HAZARD"],
+  "includeJams": false,
+  "liveWarnRadiusKm": 2.5,
+  "minThumbsUp": 0,
+  "ignoreOlderThanMinutes": null,
+  "notifyOnFirstRun": false,
+  "headful": true
+}

@@ -1,0 +1,21 @@
+{
+  "name": "traffic-alert",
+  "version": "1.0.0",
+  "description": "Traffic Alert — on-demand Telegram bot that checks Waze for police (and more) in Malta.",
+  "main": "src/bot.js",
+  "scripts": {
+    "start": "node src/bot.js",
+    "login": "node src/login.js",
+    "check": "node src/index.js --check",
+    "dry": "node src/index.js --dry",
+    "verify": "node src/index.js --verify",
+    "monitor": "node src/index.js --monitor"
+  },
+  "keywords": ["waze", "telegram", "police", "alerts", "malta"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.61.0"
+  }
+}
