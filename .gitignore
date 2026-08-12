@@ -5,3 +5,4 @@ config.json
 geocode-cache.json
 *.log
 .DS_Store
+.env
