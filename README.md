@@ -109,15 +109,22 @@ one request.
 When the quota runs out the bot says so honestly instead of pretending the roads
 are clear.
 
-## Run it 24/7 (optional)
+## Keeping it running
 
-The bot must be running to hear commands. Ready-made service files are in
+The bot must be running to hear commands. Two ways:
+
+**Manual (no autostart):** `./bot start` runs it in the background — it survives
+closing the terminal and only runs when you say so. `./bot stop`, `./bot status`,
+`./bot log` do what they say.
+
+**Always-on (starts at boot/login):** ready-made service files are in
 [`deploy/`](deploy/) — `traffic-alert.launchd.plist` for macOS,
 `traffic-alert.service` for Linux/systemd. Edit the `/PATH/TO/REPO` placeholders,
 then load with `launchctl`/`systemctl` (instructions in each file's comments).
 
 ## Repo layout
 
+- `bot` — start/stop/status/log wrapper for the Telegram bot
 - `src/bot.js` — Telegram command listener (entrypoint)
 - `src/cli.js` — the `waze-alerts` CLI
 - `src/waze-api.js` — OpenWeb Ninja API client + alert normalization

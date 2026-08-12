@@ -1,0 +1,31 @@
+#!/bin/sh
+# Manual on/off switch for the Telegram bot. No autostart, survives closing the
+# terminal. Usage: ./bot start | stop | status | log
+cd "$(dirname "$0")" || exit 1
+PIDFILE=bot.pid
+
+running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+
+case "$1" in
+  start)
+    if running; then echo "already running (pid $(cat "$PIDFILE"))"; exit 0; fi
+    nohup node src/bot.js >> bot.log 2>&1 &
+    echo $! > "$PIDFILE"
+    sleep 2
+    if running; then echo "started (pid $(cat "$PIDFILE")) — logs: ./bot log"
+    else echo "failed to start — last log lines:"; tail -5 bot.log; rm -f "$PIDFILE"; exit 1; fi
+    ;;
+  stop)
+    if running; then kill "$(cat "$PIDFILE")" && rm -f "$PIDFILE" && echo "stopped"
+    else echo "not running"; rm -f "$PIDFILE"; fi
+    ;;
+  status)
+    if running; then echo "running (pid $(cat "$PIDFILE"))"; else echo "not running"; fi
+    ;;
+  log)
+    tail -f bot.log
+    ;;
+  *)
+    echo "usage: ./bot start|stop|status|log"; exit 2
+    ;;
+esac
