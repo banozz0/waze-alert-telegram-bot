@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.traffic-alert</string>
+
+  <!-- macOS: keeps the on-demand bot (src/bot.js) running and restarts it on crash.
+       Replace /PATH/TO/REPO with your clone's absolute path, and check `which node`.
+       caffeinate -i stops the Mac idle-sleeping away your bot.
+       Install:  cp deploy/traffic-alert.launchd.plist ~/Library/LaunchAgents/
+                 launchctl load ~/Library/LaunchAgents/traffic-alert.launchd.plist
+       Stop:     launchctl unload ~/Library/LaunchAgents/traffic-alert.launchd.plist -->
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/caffeinate</string>
+    <string>-i</string>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/PATH/TO/REPO/src/bot.js</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/PATH/TO/REPO</string>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/PATH/TO/REPO/bot.log</string>
+  <key>StandardErrorPath</key>
+  <string>/PATH/TO/REPO/bot.error.log</string>
+</dict>
+</plist>

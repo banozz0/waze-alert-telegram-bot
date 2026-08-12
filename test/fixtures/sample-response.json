@@ -1,0 +1,224 @@
+{
+  "status": "OK",
+  "request_id": "test",
+  "parameters": {
+    "bottom_left": [
+      "35.78",
+      "14.18"
+    ],
+    "top_right": [
+      "36.09",
+      "14.58"
+    ],
+    "max_alerts": 300,
+    "max_jams": 300
+  },
+  "data": {
+    "alerts": [
+      {
+        "alert_id": "alert-1769539799/cd53ac55-585e-4e90-9378-13da3d01f242",
+        "type": "POLICE",
+        "subtype": null,
+        "reported_by": null,
+        "description": null,
+        "image": null,
+        "publish_datetime_utc": "2026-08-12T13:33:07.000Z",
+        "country": "MT",
+        "city": "Qormi",
+        "street": "Triq il-Kbira",
+        "latitude": 35.881278,
+        "longitude": 14.471974,
+        "num_thumbs_up": 0,
+        "alert_reliability": 0,
+        "alert_confidence": 0,
+        "near_by": null,
+        "comments": [],
+        "num_comments": 0
+      },
+      {
+        "alert_id": "alert-1769621715/d8937897-7425-4072-bcc4-294320a369bf",
+        "type": "ACCIDENT",
+        "subtype": null,
+        "reported_by": null,
+        "description": null,
+        "image": null,
+        "publish_datetime_utc": "2026-08-12T13:39:10.000Z",
+        "country": "MT",
+        "city": "Saint Julian's",
+        "street": "Triq Sant Andrija",
+        "latitude": 35.922192,
+        "longitude": 14.486914,
+        "num_thumbs_up": 2,
+        "alert_reliability": 0,
+        "alert_confidence": 0,
+        "near_by": null,
+        "comments": [],
+        "num_comments": 0
+      },
+      {
+        "alert_id": "alert-1769109818/91d64a41-8617-4464-806d-5a465f43e488",
+        "type": "HAZARD",
+        "subtype": "HAZARD_ON_ROAD_LANE_CLOSED",
+        "reported_by": null,
+        "description": null,
+        "image": null,
+        "publish_datetime_utc": "2026-08-12T13:20:31.000Z",
+        "country": "MT",
+        "city": null,
+        "street": "Triq il-Konvoj ta' Santa Marija",
+        "latitude": 35.84338,
+        "longitude": 14.468475,
+        "num_thumbs_up": 1,
+        "alert_reliability": 0,
+        "alert_confidence": 0,
+        "near_by": null,
+        "comments": [],
+        "num_comments": 0
+      },
+      {
+        "alert_id": "alert-1147370855/2cca8b61-5236-4645-b8a9-4a768cd452b2",
+        "type": "ROAD_CLOSED",
+        "subtype": null,
+        "reported_by": null,
+        "description": null,
+        "image": null,
+        "publish_datetime_utc": "2026-06-08T17:00:18.000Z",
+        "country": "MT",
+        "city": "Ħal Far",
+        "street": null,
+        "latitude": 35.819304,
+        "longitude": 14.50223,
+        "num_thumbs_up": 0,
+        "alert_reliability": 8,
+        "alert_confidence": 1,
+        "near_by": null,
+        "comments": [],
+        "num_comments": 0
+      },
+      {
+        "alert_id": "alert-1756530651/889b33ea-f33c-451e-bb5c-96a48132398f",
+        "type": "ROAD_CLOSED",
+        "subtype": null,
+        "reported_by": null,
+        "description": null,
+        "image": null,
+        "publish_datetime_utc": "2026-07-14T12:09:19.000Z",
+        "country": "MT",
+        "city": "Ħal Għaxaq",
+        "street": "Triq il-Barklor",
+        "latitude": 35.850004,
+        "longitude": 14.521562,
+        "num_thumbs_up": 0,
+        "alert_reliability": 6,
+        "alert_confidence": 0,
+        "near_by": null,
+        "comments": [],
+        "num_comments": 0
+      }
+    ],
+    "jams": [
+      {
+        "jam_id": "134624262",
+        "type": null,
+        "level": 5,
+        "severity": null,
+        "line_coordinates": [
+          {
+            "lat": 35.888597,
+            "lon": 14.503324
+          },
+          {
+            "lat": 35.888547,
+            "lon": 14.503304
+          },
+          {
+            "lat": 35.88731,
+            "lon": 14.502435
+          },
+          {
+            "lat": 35.887116,
+            "lon": 14.502269
+          },
+          {
+            "lat": 35.886913,
+            "lon": 14.502073
+          },
+          {
+            "lat": 35.886743,
+            "lon": 14.501869
+          },
+          {
+            "lat": 35.886585,
+            "lon": 14.501596
+          },
+          {
+            "lat": 35.88653,
+            "lon": 14.501445
+          },
+          {
+            "lat": 35.886499,
+            "lon": 14.501296
+          },
+          {
+            "lat": 35.886507,
+            "lon": 14.501148
+          },
+          {
+            "lat": 35.886548,
+            "lon": 14.500987
+          },
+          {
+            "lat": 35.886611,
+            "lon": 14.500872
+          }
+        ],
+        "start_location": null,
+        "end_location": "It-Telgha ta' Spencer",
+        "speed_kmh": 0,
+        "length_meters": 345,
+        "delay_seconds": null,
+        "block_alert_id": "alert-1103508991/75fc331e-9dd6-4a28-8cda-0e412344a51c",
+        "block_alert_type": "ROAD_CLOSED",
+        "block_alert_description": null,
+        "block_alert_update_datetime_utc": "2025-10-12T12:41:49.322Z",
+        "block_start_datetime_utc": null,
+        "publish_datetime_utc": null,
+        "update_datetime_utc": "2026-08-12T13:46:14.684Z",
+        "country": "MT",
+        "city": "Il-Furjana",
+        "street": "Xatt ic-Cangatura"
+      },
+      {
+        "jam_id": "1835716200",
+        "type": null,
+        "level": 5,
+        "severity": null,
+        "line_coordinates": [
+          {
+            "lat": 35.891349,
+            "lon": 14.483774
+          },
+          {
+            "lat": 35.891723,
+            "lon": 14.483837
+          }
+        ],
+        "start_location": null,
+        "end_location": "Triq il-Blata l-Kahla",
+        "speed_kmh": 0,
+        "length_meters": 42,
+        "delay_seconds": null,
+        "block_alert_id": "alert-1761593936/97733d15-f2d8-4bcc-b7d1-f557cd722d18",
+        "block_alert_type": "ROAD_CLOSED",
+        "block_alert_description": null,
+        "block_alert_update_datetime_utc": "2026-08-12T06:14:09.579Z",
+        "block_start_datetime_utc": null,
+        "publish_datetime_utc": null,
+        "update_datetime_utc": "2026-08-12T13:46:12.445Z",
+        "country": "MT",
+        "city": "Santa Venera",
+        "street": "Triq il-Franka"
+      }
+    ]
+  }
+}

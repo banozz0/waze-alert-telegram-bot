@@ -1,23 +1,24 @@
 {
-  "telegram": {
-    "botToken": "PASTE_BOT_TOKEN_FROM_BOTFATHER",
-    "chatId": "PASTE_CHANNEL_OR_GROUP_ID_OR_@channelusername"
-  },
   "botName": "Traffic Alert",
-  "pollIntervalMinutes": 20,
   "area": {
     "name": "Malta",
-    "_comment": "Each frame is a from/to pair; Waze frames a ~0.14x0.30 deg box around them. Two overlapping frames cover the whole island. Dedup is by alert id, so overlap is harmless.",
-    "frames": [
-      { "from": [35.87, 14.42], "to": [35.93, 14.46] },
-      { "from": [35.91, 14.27], "to": [35.96, 14.33] }
-    ]
+    "_comment": "bbox = the map rectangle to watch: bottom/left = south-west corner, top/right = north-east corner (decimal degrees). Grab corners from Google Maps (right-click -> copy coordinates). countryCodes (optional) restricts /route place lookups to your country. aliases (optional) map shorthands people type to real place names.",
+    "bbox": { "bottom": 35.78, "left": 14.18, "top": 36.09, "right": 14.58 },
+    "countryCodes": "mt",
+    "aliases": {
+      "airport": "Malta International Airport",
+      "uni": "University of Malta",
+      "hospital": "Mater Dei Hospital"
+    }
   },
+  "_comment_alertTypes": "alertTypes/includeJams apply to MONITOR mode pushes only — /police and the police features are always police-only, and `waze-alerts alerts` uses --type.",
   "alertTypes": ["POLICE", "ACCIDENT", "ROAD_CLOSED", "HAZARD"],
   "includeJams": false,
   "liveWarnRadiusKm": 2.5,
   "minThumbsUp": 0,
   "ignoreOlderThanMinutes": null,
+  "pollIntervalMinutes": 20,
   "notifyOnFirstRun": false,
-  "headful": true
+  "_comment_webhook": "Optional: a GET /ping?token=...&lat=...&lon=... endpoint (e.g. from a phone Shortcut) that replies with police near that point. Off until you set enabled:true and a real token.",
+  "webhook": { "enabled": false, "token": "CHANGE_ME", "port": 8787 }
 }

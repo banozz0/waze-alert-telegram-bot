@@ -150,7 +150,8 @@ function whereLabel(a) {
 function isFresh(a, now) { return !!a.pubMillis && now - a.pubMillis < 180000; }
 
 function hhmm(ms) {
-  return new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/Malta', hour: '2-digit', minute: '2-digit' });
+  // System timezone — self-hosters run the bot in (or set TZ to) their area's zone.
+  return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
 // Build a single consolidated "what's out right now" message for on-demand replies.
@@ -224,4 +225,11 @@ function passesFilter(alert, config, now) {
   return true;
 }
 
-module.exports = { describe, formatMessage, formatSnapshot, formatRoute, formatProximity, policeIcon, whereLabel, isFresh, hhmm, dedupeByLocation, passesFilter, latLon, ageString };
+// Police features are always police-only, whatever cfg.alertTypes says (that key is
+// a monitor-mode knob). minThumbsUp / ignoreOlderThanMinutes still apply.
+function filterPolice(alerts, config, now) {
+  const policeCfg = { ...config, alertTypes: ['POLICE'], includeJams: false };
+  return alerts.filter((a) => passesFilter(a, policeCfg, now));
+}
+
+module.exports = { describe, formatMessage, formatSnapshot, formatRoute, formatProximity, policeIcon, whereLabel, isFresh, hhmm, dedupeByLocation, passesFilter, filterPolice, latLon, ageString };

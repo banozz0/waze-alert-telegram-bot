@@ -1,0 +1,19 @@
+# Linux (systemd): keeps the on-demand bot running and restarts it on crash.
+# Replace /PATH/TO/REPO and the User, then:
+#   sudo cp deploy/traffic-alert.service /etc/systemd/system/
+#   sudo systemctl enable --now traffic-alert
+[Unit]
+Description=Traffic Alert - Waze alerts Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=youruser
+WorkingDirectory=/PATH/TO/REPO
+ExecStart=/usr/bin/node /PATH/TO/REPO/src/bot.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

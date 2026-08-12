@@ -8,11 +8,18 @@ class Telegram {
   }
 
   async _call(method, body) {
-    const res = await fetch(`${this.base}/${method}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    // hard timeout so a stalled socket never hangs the bot (long-polls get extra headroom)
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ((body && body.timeout) || 0) * 1000 + 15000);
+    let res;
+    try {
+      res = await fetch(`${this.base}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+    } finally { clearTimeout(t); }
     const data = await res.json().catch(() => ({}));
     if (!data.ok) throw new Error(`Telegram ${method} failed: ${data.description || res.status}`);
     return data.result;

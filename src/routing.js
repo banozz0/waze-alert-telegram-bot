@@ -1,6 +1,6 @@
 // Driving route between two points via the public OSRM demo server (free, no key).
 // Waze's own routing is reCAPTCHA-blocked for us, so we use OSM road data instead.
-const UA = 'traffic-alert-bot/1.0 (personal Malta traffic alerts)';
+const UA = 'traffic-alert-bot/2.0 (github.com/banozz0/waze-alert-telegram-bot)';
 
 // origin/dest: {lat, lon}. Returns { coords:[[lon,lat],...], distanceKm, durationMin }.
 async function route(origin, dest) {

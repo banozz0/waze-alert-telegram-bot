@@ -1,12 +1,22 @@
-// Locality lookup via OpenStreetMap Nominatim (Waze's own reverse-geocoding is
-// reCAPTCHA-blocked for us). Cached to disk so repeat spots cost nothing, and
-// rate-limited to respect Nominatim's usage policy (max ~1 req/s).
+// Locality lookup via OpenStreetMap Nominatim. Cached to disk so repeat spots cost
+// nothing, and rate-limited to respect Nominatim's usage policy (max ~1 req/s).
+// Call configure(cfg.area) once at startup to bias searches to your area.
 const fs = require('fs');
 const path = require('path');
 
 const CACHE_FILE = path.join(__dirname, '..', 'geocode-cache.json');
-const UA = 'traffic-alert-bot/1.0 (personal Malta traffic alerts)';
+const UA = 'traffic-alert-bot/2.0 (github.com/banozz0/waze-alert-telegram-bot)';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Area bias for forward geocoding — set from config at startup.
+let AREA = { name: null, countryCodes: null, aliases: {} };
+function configure(area = {}) {
+  AREA = {
+    name: area.name || null,
+    countryCodes: area.countryCodes || null, // e.g. "mt" — restricts Nominatim hits
+    aliases: Object.fromEntries(Object.entries(area.aliases || {}).map(([k, v]) => [k.toLowerCase(), v])),
+  };
+}
 
 // fetch with a hard timeout so a slow/stalled Nominatim never hangs the bot.
 async function fetchT(url, opts = {}, ms = 8000) {
@@ -26,7 +36,7 @@ function saveCache() {
   try { fs.writeFileSync(CACHE_FILE, JSON.stringify(cache)); } catch (_) {}
 }
 
-// Reverse-geocode one point to a Malta locality name (or null).
+// Reverse-geocode one point to a locality name (or null).
 async function reverse(lat, lon) {
   if (lat == null || lon == null) return null;
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
@@ -48,20 +58,10 @@ async function reverse(lat, lon) {
   }
 }
 
-// Common shorthands people actually type -> a name Nominatim resolves.
-const ALIASES = {
-  'airport': 'Malta International Airport',
-  'the airport': 'Malta International Airport',
-  'mia': 'Malta International Airport',
-  'uni': 'University of Malta',
-  'university': 'University of Malta',
-  'mater dei': 'Mater Dei Hospital',
-  'hospital': 'Mater Dei Hospital',
-};
-
 async function _nominatim(qstr) {
   try {
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(qstr)}&format=jsonv2&limit=1&countrycodes=mt&addressdetails=1`;
+    const cc = AREA.countryCodes ? `&countrycodes=${encodeURIComponent(AREA.countryCodes)}` : '';
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(qstr)}&format=jsonv2&limit=1${cc}&addressdetails=1`;
     const res = await fetchT(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en' } });
     const arr = await res.json().catch(() => []);
     await sleep(1100);
@@ -72,13 +72,14 @@ async function _nominatim(qstr) {
   } catch (_) { return null; }
 }
 
-// Forward-geocode a place name (biased to Malta) -> { lat, lon, name } or null.
+// Forward-geocode a place name (biased to the configured area) -> { lat, lon, name } or null.
 async function forward(query) {
   let q = (query || '').trim();
   if (!q) return null;
-  const alias = ALIASES[q.toLowerCase()];
+  const alias = AREA.aliases[q.toLowerCase()];
   if (alias) q = alias;
-  for (const variant of [`${q}, Malta`, q]) {
+  const variants = AREA.name ? [`${q}, ${AREA.name}`, q] : [q];
+  for (const variant of variants) {
     const hit = await _nominatim(variant);
     if (hit) return hit;
   }
@@ -86,8 +87,11 @@ async function forward(query) {
 }
 
 // Add `.localityLabel` to each alert (mutates + returns the array).
+// Alerts that already carry one (the Waze API supplies the city) are left alone,
+// so Nominatim is only hit for the odd alert with no city — keeps replies fast.
 async function enrich(alerts) {
   for (const a of alerts) {
+    if (a.localityLabel) continue;
     const lat = a.location && a.location.y;
     const lon = a.location && a.location.x;
     a.localityLabel = await reverse(lat, lon);
@@ -95,4 +99,4 @@ async function enrich(alerts) {
   return alerts;
 }
 
-module.exports = { reverse, forward, enrich };
+module.exports = { configure, reverse, forward, enrich };

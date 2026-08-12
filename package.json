@@ -1,21 +1,24 @@
 {
-  "name": "traffic-alert",
-  "version": "1.0.0",
-  "description": "Traffic Alert — on-demand Telegram bot that checks Waze for police (and more) in Malta.",
+  "name": "waze-alert-telegram-bot",
+  "version": "2.0.0",
+  "description": "Self-hostable Telegram bot + CLI for live Waze alerts (police, accidents, jams) in your area — powered by the OpenWeb Ninja Waze API.",
   "main": "src/bot.js",
+  "bin": {
+    "waze-alerts": "src/cli.js"
+  },
   "scripts": {
     "start": "node src/bot.js",
-    "login": "node src/login.js",
-    "check": "node src/index.js --check",
-    "dry": "node src/index.js --dry",
-    "verify": "node src/index.js --verify",
-    "monitor": "node src/index.js --monitor"
+    "police": "node src/cli.js police",
+    "check": "node src/cli.js check",
+    "verify": "node src/cli.js verify",
+    "monitor": "node src/cli.js monitor",
+    "test": "node --test"
   },
-  "keywords": ["waze", "telegram", "police", "alerts", "malta"],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "playwright": "^1.61.0"
-  }
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["waze", "telegram", "police", "alerts", "traffic", "cli"],
+  "author": "banozz0",
+  "license": "MIT",
+  "type": "commonjs"
 }

@@ -1,155 +1,135 @@
-# Traffic Alert 🚦 — on-demand Waze police check for Malta (via Telegram)
+# Traffic Alert 🚦 — Waze alerts for your area, on Telegram and the CLI
 
-Text the bot **`/police`** and it checks Waze and replies with the police reports
-active in Malta right now. **On-demand only** — no timer, no spam; it acts only when
-you ask. (A continuous push mode and more alert types are available but off by default.)
+Text the bot **`/police`** and it replies with the police reports active in your area
+right now — plus `/route` checks, live-location warnings while you drive, and a
+`waze-alerts` CLI for your terminal. Self-hostable anywhere Node runs (Mac, Linux,
+Raspberry Pi, VPS).
 
-Bot: **@bottalerttbot**
-
-## How it works (and why)
-
-Waze's live-map data (`/live-map/api/georss`) sits behind an anti-bot wall. Plain HTTP,
-TLS-impersonation, in-page `fetch()`, and even *headless* browsers all get **403** —
-only a **real, headful browser** running Waze's own (anti-bot-signed) requests works.
-So Traffic Alert drives a headful Chromium (Playwright), parked off-screen, loads the
-live map for a couple of "frames" covering Malta, captures the app's `georss` responses,
-filters to police, and replies on Telegram.
-
-The unique alert key is `id`; location is `{x: lon, y: lat}`. Two `from`/`to` frames
-cover the Malta main island.
-
-## Setup (first time)
-
-Requires **Node 18+** and a Mac that stays logged into a GUI session (headful browser).
-
-```bash
-npm install
-npx playwright install chromium        # the headful browser the bot drives
-
-cp config.example.json config.json     # then edit config.json:
-#   telegram.botToken  → from @BotFather
-#   telegram.chatId    → your channel/group id (or @username)
-
-npm run login                          # ← IMPORTANT: beats Waze's anti-bot wall (see below)
+```
+🚓 Police in Malta — 2 now
+👮‍♂️ Triq iż-Żahar, Attard · 3m ago 🗺️
+👮‍♂️ Triq il-Kbira, Qormi · 22m ago 🗺️
 ```
 
-**`npm run login`** opens the bot's persistent browser profile with two tabs — **Google**
-and **Waze**. Sign into a Google account in tab 1 (this is the big one) and into Waze in
-tab 2, then press **Ctrl+C** to save. That signed-in session lives in `.chrome-profile/`
-and is what lets data collection through — see [reCAPTCHA](#if-it-stops-returning-data-recaptcha).
+## What it does — and doesn't
 
-> ⚠️ Use a **burner Google account**, not a personal one — the session cookie sits
-> unencrypted on disk in `.chrome-profile/` (which is git-ignored, so it never leaves
-> the machine).
+- **On-demand first**: it acts when you ask; no polling, no spam. (A push-monitor mode
+  exists but is off by default — see quota notes below.)
+- Police, accidents, road closures, hazards, and traffic jams — filterable.
+- **Doesn't** do navigation, and **isn't** an official Waze product in any way.
 
-### Telegram bot setup
-1. Create the bot with **@BotFather** → get the token.
-2. Add the bot to your channel/group as an **admin**.
-3. For `/route` + live-location features you must use a **group** (channels don't have the
-   location button) **and** disable the bot's privacy mode: @BotFather → `/setprivacy` →
-   **Disable**, then remove & re-add the bot so it receives location/edited-message updates.
+**Honest status:** the data comes from the [OpenWeb Ninja Waze API](https://www.openwebninja.com/api/waze),
+a commercial service that reads Waze's public live map. Waze offers no official public
+API and tolerates none of the unofficial routes — this one included. It works well
+today; it may break or change any day, and there is nothing this repo can do about
+that. Solo project, agents wrote the code, MIT licensed, no support promised.
 
-## Run the on-demand bot
+## Setup (≈5 minutes)
+
+Requires **Node 18+**.
 
 ```bash
-npm start          # warms a browser, then listens for /police commands
-```
-Then in Telegram:
-- DM **@bottalerttbot** → Start → `/police`, **or**
-- post `/police` in your channel (the bot is admin and replies there).
+git clone https://github.com/banozz0/waze-alert-telegram-bot
+cd waze-alert-telegram-bot
+npm install                      # no dependencies — this just wires up the CLI
 
-### Commands
-- **`/police`** (`/check`, `/p`) — police active right now, with locality, 👍 confidence,
-  hidden-police flag (🫥), and duplicate reports merged.
-- **`/route <place>`** — e.g. `/route Marsaxlokk`; the bot asks you to share your location,
-  then lists only the police **on your driving route**, in order, with distance (“in ~7 km”).
-- **Share a Live Location** (📎 → Location → *Share Live Location*) — the bot warns you about
-  police within `liveWarnRadiusKm` (default 2.5 km) **ahead of you** as you drive, once per
-  spot. It learns your heading from movement and skips traps behind you. `/stop` to end.
-- **Share a one-off location** — lists police within 3 km of that point.
+cp .env.example .env             # then fill in the 3 values (see below)
+cp config.example.json config.json   # defaults are Malta — edit area.bbox for yours
+```
+
+The three values in `.env`:
+
+1. **`OPENWEBNINJA_API_KEY`** — free at [openwebninja.com/api/waze](https://www.openwebninja.com/api/waze)
+   → *Try for Free* (no credit card). Free tier: **50–100 requests/month** (the site
+   advertises 100; our test account got 50 — your dashboard shows your real number).
+2. **`TELEGRAM_BOT_TOKEN`** — message [@BotFather](https://t.me/BotFather) on Telegram,
+   `/newbot`, copy the token. *(CLI-only use? Skip the Telegram values.)*
+3. **`TELEGRAM_CHAT_ID`** — the group/channel id the bot posts to (add the bot as
+   admin there), or your own chat id for DMs.
+
+Your area: `config.json` → `area.bbox` is the map rectangle to watch —
+`bottom`/`left` is the south-west corner, `top`/`right` the north-east. Right-click
+those two corners in Google Maps → copy coordinates.
+
+Check the wiring:
+
+```bash
+node src/cli.js police           # CLI works? (1 API request)
+npm run verify                   # Telegram works? (sends a test message)
+```
+
+## The Telegram bot
+
+```bash
+npm start                        # listens for commands until stopped
+```
+
+- **`/police`** (`/check`, `/p`) — police active now: street, town, 👍 confirmations,
+  hidden-police flag 🫥, duplicates merged.
+- **`/route <place>`** — e.g. `/route Marsaxlokk`: share your location, get only the
+  police **on your driving route**, in order, with distance.
+- **Share a Live Location** (📎 → Location → Share Live) — warns you once per trap
+  within ~2.5 km **ahead of you** as you drive. `/stop` ends it.
+- **Share a one-off location** — police within 3 km of that point.
+- Paste a Waze **share-drive link** — police along that exact drive.
 - `/help`, `/stop`.
+- Optional: a token-gated local **webhook** (`GET /ping?token=…&lat=…&lon=…`) that
+  replies with police near a point — handy for phone Shortcuts. See the `webhook`
+  block in `config.example.json`; off by default.
 
-> `/route` and live location use Telegram's location button, which only works in a
-> **direct chat** with the bot (not in the channel).
+Routing uses free OSM services (OSRM; Nominatim for place names, cached). The
+location button needs a **direct chat** with the bot; in groups share manually. For
+location features, disable the bot's privacy mode: @BotFather → `/setprivacy` →
+Disable, then remove & re-add the bot to the group.
 
-Routing uses free OSM data (OSRM); locality names use OpenStreetMap (Nominatim, cached).
-
-## Other one-shot commands
-
-```bash
-npm run check      # post a CURRENT police snapshot to your channel, then exit
-npm run dry        # print current police to the console (no Telegram)
-npm run verify     # send a Telegram test message
-npm run monitor    # OPTIONAL: continuous push loop, only NEW alerts (not on-demand)
-```
-
-## Keep it always reachable (so you can text it from the car)
-
-The on-demand bot must be running to hear you. To keep the listener alive 24/7:
+## The CLI
 
 ```bash
-cp com.qawwi.traffic-alert.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.qawwi.traffic-alert.plist
-tail -f bot.log
-# stop:
-launchctl unload ~/Library/LaunchAgents/com.qawwi.traffic-alert.plist
-```
-It wraps node in `caffeinate -i` so the Mac won't idle-sleep, and auto-restarts on crash.
-
-## Config (`config.json`)
-
-```jsonc
-{
-  "telegram": { "botToken": "…", "chatId": "-100XXXXXXXXXX" },
-  "botName": "Traffic Alert",
-  "area": { "name": "Malta", "frames": [ … ] },
-  "alertTypes": ["POLICE"],     // add "ACCIDENT","ROAD_CLOSED","HAZARD" later
-  "includeJams": false,
-  "minThumbsUp": 0,             // require N 👍 confirmations before showing
-  "headful": true              // must stay true (headless gets blocked)
-}
+node src/cli.js police                        # or: npm run police
+node src/cli.js alerts --type ACCIDENT,HAZARD
+node src/cli.js jams
+node src/cli.js police --json                 # machine-readable
+node src/cli.js police --bbox 45.40,9.04,45.55,9.28   # one-off different area (Milan)
 ```
 
-## Caveats
+`npm link` (or a global install) puts `waze-alerts` on your PATH.
 
-- **Headful is required** → a Chromium window runs off-screen; the Mac must stay logged
-  into a GUI session.
-- **Unofficial endpoint** — reads Waze's public live-map feed like a browser. Each
-  `/police` does one lookup; that's gentle.
-- **Each check takes ~15–20s** (it drives a real browser). The bot sends a "checking…"
-  ack so you know it's working.
+## Quota — read this once
 
-## If it stops returning data (reCAPTCHA)
+Every data fetch = **1 API request**, and the free tier has **50–100/month** (check
+your dashboard). The bot caches results for 3 minutes, so a burst of commands costs
+one request.
 
-Waze's `georss` feed is gated by invisible **reCAPTCHA Enterprise** scoring. When the
-score tanks, the map still renders but every data call returns **403** — so the bot can
-suddenly see "no police" even when there are some.
+- A few on-demand checks a day → free tier is fine.
+- More than that → OpenWeb Ninja's pay-as-you-go is $0.005/request (≈$1/month for
+  ~200 checks), paid plans from $25/month.
+- **`monitor` mode eats quota**: polling every 20 minutes ≈ 2,160 requests/month.
+  Don't run it on the free tier; it warns you at startup.
 
-- **Root cause is the automation fingerprint, not just IP volume.** Resting alone may not
-  clear it.
-- **The fix that works: stay signed into Google (+ Waze) in the bot's profile** — run
-  `npm run login` again. reCAPTCHA is Google's, so a signed-in Google session scores high
-  enough to pass (collection jumps from ~40 alerts with frequent blocks to 150+ with zero
-  403s). The bot must be **stopped** first — it and `login` share the one profile lock.
-- **Don't hammer it.** Running many browser instances or dense multi-frame diagnostics in
-  a short window will get you blocked for hours. This scraper is **best-effort**, fine for
-  light on-demand use.
-- The collector detects per-frame 403s, retries/re-warms once, and reports *"couldn't
-  reach Waze, rate-limited"* rather than a false "no police" when it's blocked.
+When the quota runs out the bot says so honestly instead of pretending the roads
+are clear.
+
+## Run it 24/7 (optional)
+
+The bot must be running to hear commands. Ready-made service files are in
+[`deploy/`](deploy/) — `traffic-alert.launchd.plist` for macOS,
+`traffic-alert.service` for Linux/systemd. Edit the `/PATH/TO/REPO` placeholders,
+then load with `launchctl`/`systemctl` (instructions in each file's comments).
 
 ## Repo layout
 
-- `src/` — the bot. `bot.js` (Telegram listener, entrypoint), `index.js` (one-shot CLI
-  modes), `collector.js` + `waze.js` (headful Playwright + georss capture), `telegram.js`,
-  `geocode.js` (Nominatim, cached), `routing.js` (OSRM), `geo.js` (haversine/route match),
-  `sharedrive.js` (Waze share-drive link reader), `login.js`, `state.js`.
-- `probes/` — throwaway diagnostic scripts from working out the reCAPTCHA/403 wall. Not
-  needed to run the bot; kept for reference.
-- `com.qawwi.traffic-alert.plist` — the launchd LaunchAgent for always-on mode.
-- `config.example.json` — copy to `config.json` (git-ignored) and fill in.
+- `src/bot.js` — Telegram command listener (entrypoint)
+- `src/cli.js` — the `waze-alerts` CLI
+- `src/waze-api.js` — OpenWeb Ninja API client + alert normalization
+- `src/config.js` — config.json + .env loading
+- `src/waze.js` — filtering, dedup, message formatting
+- `src/geo.js`, `src/routing.js`, `src/geocode.js` — haversine/route matching, OSRM, Nominatim
+- `src/sharedrive.js` — Waze share-drive link reader
+- `src/telegram.js`, `src/state.js` — Telegram client, monitor-mode dedup store
+- `test/` — unit tests (`npm test`, no network needed)
 
-## Expanding later
+## License
 
-- More alert types: add to `alertTypes` and add `/accidents`, `/closures` commands.
-- "Ask Traffic Alert" natural-language mode (e.g. "any police toward the airport?") —
-  the collector/parser are decoupled from Telegram, so this drops in cleanly.
+MIT. Not affiliated with Waze or Google. Use at your own risk and be sensible —
+this exists so you don't get surprised on your commute, not to help anyone evade
+consequences.
