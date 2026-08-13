@@ -8,3 +8,5 @@ hotspots.jsonl
 .DS_Store
 .env
 bot.pid
+
+.claude/
