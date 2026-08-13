@@ -130,6 +130,9 @@ caches it for 3 minutes — so a burst of commands (`/police`, `/jams`, `/eta`, 
 one request between them.
 
 - A few on-demand checks a day → free tier is fine.
+- Plain-English questions spend requests too — in a busy group where the bot has
+  privacy mode off, chatter that parses as a traffic question triggers real fetches
+  (the 3-minute cache is the ceiling on how fast).
 - More than that → OpenWeb Ninja's pay-as-you-go is $0.005/request (≈$1/month for
   ~200 checks), paid plans from $25/month.
 - **`monitor` mode eats quota**: polling every 20 minutes ≈ 2,160 requests/month.

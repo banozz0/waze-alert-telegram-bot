@@ -31,6 +31,10 @@ const POSITIVE = [
   ['Valletta by 6pm?', 'eta', 'Valletta', '6pm'],
   ['Mellieha by 1800', 'eta', 'Mellieha', '1800'],
   // jams
+  ['any accidents?', 'accidents'],
+  ['been any crashes', 'accidents'],
+  ['has there been an accident', 'accidents'],
+  ['anyone crashed?', 'accidents'],
   ['traffic?', 'jams'],
   ["how's traffic", 'jams'],
   ['any jams', 'jams'],
@@ -66,6 +70,8 @@ for (const [text, intent, place, time] of POSITIVE) {
 const NEGATIVE = [
   'buy milk',
   'police academy movie was great',
+  'the app crashed again',
+  'my computer keeps crashing',
   'bongu kif inti',
   'grazzi hafna',
   'mela ejja',

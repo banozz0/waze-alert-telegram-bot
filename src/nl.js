@@ -83,6 +83,15 @@ const RULES = [
     ],
   },
   {
+    intent: 'accidents',
+    patterns: [
+      '(?:any |any new |been any )?(?:car |road )?(?:accidents?|crashes|collisions?|pile ?ups?|smash ?ups?)',
+      '(?:has|have) there been (?:an |any )?(?:accidents?|crashes|collisions?)',
+      '(?:anyone|anybody) crash(?:ed)?',
+      'accident (?:report|check|update)s?',
+    ],
+  },
+  {
     intent: 'closures',
     patterns: [
       '(?:any )?(?:road ?)?closures?',
@@ -194,6 +203,7 @@ function toCommand(parsed) {
     case 'police_toward': return `/eta ${parsed.place}`;
     case 'eta': return parsed.time ? `/eta ${parsed.place} at ${parsed.time}` : `/eta ${parsed.place}`;
     case 'jams': return '/jams';
+    case 'accidents': return '/accidents';
     case 'closures': return '/closures';
     case 'hotspots': return '/hotspots';
     default: return null;

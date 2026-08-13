@@ -257,9 +257,11 @@ function formatRoute(matched, routeInfo, destName, delayMin = 0) {
 function formatEta(matched, destName, plan) {
   const lines = [`🛣️ <b>To ${esc(destName)}</b> — ≈${plan.totalMin} min right now (${plan.baseMin} min + ${plan.delayMin} min traffic)`];
   if (plan.targetMs) {
+    // a target that rolled past midnight reads ambiguously without saying so
+    const tomorrow = new Date(plan.targetMs).getDate() !== new Date().getDate() ? ' tomorrow' : '';
     lines.push(plan.late
       ? `⏰ You're already late — leaving now gets you there ~${hhmm(plan.arriveMs)}`
-      : `⏰ Leave by ${hhmm(plan.leaveByMs)} to arrive by ${hhmm(plan.targetMs)}`);
+      : `⏰ Leave by ${hhmm(plan.leaveByMs)} to arrive by ${hhmm(plan.targetMs)}${tomorrow}`);
   }
   return [...lines, ...policeLines(matched)].join('\n');
 }

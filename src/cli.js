@@ -76,7 +76,9 @@ Every police/alerts/jams/eta/check run costs 1 API request (free tier: ~50-100/m
 
 async function fetchWithFlags(cfg, flags) {
   const bbox = flags.bbox ? config.parseBbox(flags.bbox) : cfg.area.bbox;
-  return wazeApi.fetchArea(cfg.apiKey, bbox, () => {});
+  const data = await wazeApi.fetchArea(cfg.apiKey, bbox, () => {});
+  hotspots.record(data.alerts); // every paid fetch feeds the hotspots memory
+  return data;
 }
 
 function die(msg) { console.error(msg); process.exit(2); }
@@ -99,7 +101,6 @@ async function main({ cmd, flags, rest }) {
       return;
     }
     if (cmd === 'police') {
-      hotspots.record(alerts); // remember where police turn up, for the hotspots command
       const picked = waze.filterPolice(alerts, cfg, Date.now());
       if (flags.json) return void console.log(JSON.stringify(picked, null, 2));
       await geocode.enrich(picked);
@@ -151,7 +152,6 @@ async function main({ cmd, flags, rest }) {
 
   if (cmd === 'check') {
     const { alerts } = await fetchWithFlags(cfg, flags);
-    hotspots.record(alerts); // remember where police turn up, for the hotspots command
     const police = waze.filterPolice(alerts, cfg, Date.now());
     await geocode.enrich(police);
     await tg.sendMessage(waze.formatSnapshot(police, Date.now(), cfg.area.name));

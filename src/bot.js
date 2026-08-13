@@ -79,9 +79,9 @@ async function main() {
       if (cache.error && now - cache.at < ERROR_TTL) return { ...empty(), blocked: true, error: cache.error };
       try {
         const { alerts, jams } = await wazeApi.fetchArea(cfg.apiKey, cfg.area.bbox, log);
-        hotspots.record(alerts); // remember where police turn up, for /hotspots
         const police = waze.filterPolice(alerts, cfg, Date.now());
         await geocode.enrich(police); // fills locality only where the API gave no city
+        hotspots.record(alerts); // after enrich, so sightings get the locality label too
         cache = { at: Date.now(), police, alerts, jams, error: null };
         return { ...cache };
       } catch (e) {
@@ -295,7 +295,9 @@ async function main() {
     if (['/accidents', '/crashes'].includes(cmd)) return void usage.track('accidents', 'telegram', () => handleKind(chatId, 'accidents'));
     if (['/closures', '/closed'].includes(cmd)) return void usage.track('closures', 'telegram', () => handleKind(chatId, 'closures'));
     if (['/jams', '/traffic', '/j'].includes(cmd)) return void usage.track('jams', 'telegram', () => handleJams(chatId));
-    if (['/hotspots', '/traps'].includes(cmd)) return void usage.track('hotspots', 'telegram', () => tg.sendMessage(hotspots.formatReport(hotspots.report()), { chatId }).catch(() => {}));
+    if (['/hotspots', '/traps'].includes(cmd)) return void usage.track('hotspots', 'telegram', async () => {
+      try { await tg.sendMessage(hotspots.formatReport(hotspots.report()), { chatId }); } catch (e) { log('handleHotspots', e.message); return false; }
+    });
     if (cmd === '/route') return void startRoute(chatId, arg);
     if (cmd === '/eta') return void startEta(chatId, arg);
     if (cmd === '/stop' || cmd === '/cancel') return void usage.track('stop', 'telegram', () => stop(chatId));

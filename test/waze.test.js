@@ -36,6 +36,14 @@ test('dedupeByLocation merges same-type reports within 150 m', () => {
   assert.equal(cluster.nThumbsUp, 5); // takes the best thumbs-up of the cluster
 });
 
+test('formatEta says "tomorrow" when the target rolled past midnight', () => {
+  const now = Date.now();
+  const tomorrow = { baseMin: 10, delayMin: 0, totalMin: 10, arriveMs: now, targetMs: now + 26 * 3600000, leaveByMs: now + 25 * 3600000, late: false };
+  assert.match(waze.formatEta([], 'Valletta', tomorrow), / tomorrow$/m);
+  const today = { ...tomorrow, targetMs: now + 60000, leaveByMs: now + 30000 };
+  assert.doesNotMatch(waze.formatEta([], 'Valletta', today), /tomorrow/);
+});
+
 test('formatSnapshot renders normalized alerts without throwing', () => {
   const html = waze.formatSnapshot(alerts.filter((a) => a.type === 'POLICE'), Date.now(), 'Malta');
   assert.match(html, /Police in Malta/);
