@@ -2,6 +2,7 @@
 // waze-alerts — CLI for the same data the Telegram bot serves.
 // Commands:
 //   police                current police in your area (default command)
+//   hotspots              places police keep turning up (local memory, no API call)
 //   alerts [--type X,Y]   all alerts, optionally filtered by type
 //   jams                  current traffic jams, worst first
 //   check                 post the police snapshot to your Telegram channel
@@ -14,6 +15,7 @@ const config = require('./config');
 const wazeApi = require('./waze-api');
 const waze = require('./waze');
 const geocode = require('./geocode');
+const hotspots = require('./hotspots');
 
 function log(...a) { console.log(new Date().toISOString().replace('T', ' ').slice(0, 19), ...a); }
 const stripHtml = (s) => s.replace(/<[^>]+>/g, '');
@@ -44,6 +46,7 @@ Usage: waze-alerts [command] [flags]
 
 Commands:
   police     current police reports (default)
+  hotspots   where police usually sit, from what's been seen so far (no API request)
   alerts     all alerts (--type POLICE,ACCIDENT,HAZARD,ROAD_CLOSED,JAM to filter)
   jams       current traffic jams, worst first
   check      post the police snapshot to your Telegram channel
@@ -73,6 +76,8 @@ async function main() {
 
   if (cmd === 'help' || cmd === '--help') return void console.log(HELP);
 
+  if (cmd === 'hotspots') return void console.log(stripHtml(hotspots.formatReport(hotspots.report())));
+
   if (['police', 'alerts', 'jams'].includes(cmd)) {
     const cfg = config.load(['apiKey']);
     geocode.configure(cfg.area);
@@ -86,6 +91,7 @@ async function main() {
       return;
     }
     if (cmd === 'police') {
+      hotspots.record(alerts); // remember where police turn up, for the hotspots command
       const picked = waze.filterPolice(alerts, cfg, Date.now());
       if (flags.json) return void console.log(JSON.stringify(picked, null, 2));
       await geocode.enrich(picked);
@@ -115,6 +121,7 @@ async function main() {
 
   if (cmd === 'check') {
     const { alerts } = await fetchWithFlags(cfg, flags);
+    hotspots.record(alerts); // remember where police turn up, for the hotspots command
     const police = waze.filterPolice(alerts, cfg, Date.now());
     await geocode.enrich(police);
     await tg.sendMessage(waze.formatSnapshot(police, Date.now(), cfg.area.name));

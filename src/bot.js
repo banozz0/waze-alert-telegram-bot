@@ -1,6 +1,7 @@
 // Traffic Alert — ON-DEMAND Telegram command bot (police, in your configured area).
 // Commands:
 //   /police (/check, /p)  -> current police snapshot
+//   /hotspots (/traps)    -> places police keep turning up (local memory, no API call)
 //   /route <place>        -> share location, get police on your driving route
 //   live location         -> warns you about police ahead as you drive (liveWarnRadiusKm)
 //   /stop                 -> end live mode / cancel
@@ -15,6 +16,7 @@ const routing = require('./routing');
 const sharedrive = require('./sharedrive');
 const geo = require('./geo');
 const waze = require('./waze');
+const hotspots = require('./hotspots');
 
 const NEAR_RADIUS_M = 3000;
 const POLICE_CACHE_MS = 180000;
@@ -39,6 +41,7 @@ async function main() {
   const HELP =
     `🚦 <b>Traffic Alert</b> — on-demand police for ${area}.\n\n` +
     `• <b>/police</b> — police active right now\n` +
+    `• <b>/hotspots</b> (<b>/traps</b>) — where police usually sit, from what I've seen so far\n` +
     `• <b>/route &lt;place&gt;</b> — e.g. <code>/route Marsaxlokk</code>, then share your location → police on your route\n` +
     `• <b>Share a Live Location</b> (📎 → Location → Share Live) — warns about police within ~${WARN_RADIUS_M / 1000} km <b>ahead</b> as you drive\n` +
     `• <b>/stop</b> — end live mode / cancel\n\n` +
@@ -65,6 +68,7 @@ async function main() {
       if (cache.error && now - cache.at < ERROR_TTL) return { police: [], blocked: true, error: cache.error };
       try {
         const { alerts } = await wazeApi.fetchArea(cfg.apiKey, cfg.area.bbox, log);
+        hotspots.record(alerts); // remember where police turn up, for /hotspots
         const police = waze.filterPolice(alerts, cfg, Date.now());
         await geocode.enrich(police); // fills locality only where the API gave no city
         cache = { at: Date.now(), police, error: null };
@@ -224,6 +228,7 @@ async function main() {
     const cmd = text.split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
     const arg = text.includes(' ') ? text.slice(text.indexOf(' ') + 1).trim() : '';
     if (['/police', '/check', '/p'].includes(cmd)) return void handlePolice(chatId);
+    if (['/hotspots', '/traps'].includes(cmd)) return void tg.sendMessage(hotspots.formatReport(hotspots.report()), { chatId }).catch(() => {});
     if (cmd === '/route') return void startRoute(chatId, arg);
     if (cmd === '/stop' || cmd === '/cancel') return void stop(chatId);
     if (['/start', '/help'].includes(cmd)) return void tg.sendMessage(HELP, { chatId, reply_markup: REMOVE_KEYBOARD });

@@ -2,6 +2,7 @@ node_modules/
 state.json
 config.json
 geocode-cache.json
+hotspots.jsonl
 *.log
 .DS_Store
 .env
