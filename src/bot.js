@@ -15,6 +15,7 @@ const routing = require('./routing');
 const sharedrive = require('./sharedrive');
 const geo = require('./geo');
 const waze = require('./waze');
+const nl = require('./nl');
 
 const NEAR_RADIUS_M = 3000;
 const POLICE_CACHE_MS = 180000;
@@ -230,6 +231,13 @@ async function main() {
     if (text.startsWith('/')) return; // unknown command
     const s = routeSessions.get(chatId);
     if (s && s.stage === 'awaiting_dest') return void setRouteDest(chatId, text);
+    // Plain English -> the command the user could have typed, dispatched as if they had.
+    // Synthesized text always starts with "/", so it can't come back through the parser.
+    const synth = nl.toCommand(nl.parse(text));
+    if (synth) { log(`nl: "${text}" -> ${synth}`); return void onText(chatId, synth); }
+    // Unparsed: stay quiet (groups are full of chatter), except for a private message that
+    // was clearly aimed at this bot — those get one nudge rather than silence.
+    if (chatId > 0 && nl.mentionsTraffic(text)) await tg.sendMessage("Didn't catch that — try /help.", { chatId });
   }
 
   async function onLocation(chatId, location, isEdit) {

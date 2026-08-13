@@ -77,6 +77,18 @@ npm start                        # listens for commands until stopped
   replies with police near a point — handy for phone Shortcuts. See the `webhook`
   block in `config.example.json`; off by default.
 
+**Just talk to it.** You don't have to remember any of that — plain English works for
+the common asks. It's plain pattern matching, no AI and no model calls; nothing about
+your message leaves the box.
+
+- `any cops toward Mosta?` → police on that route
+- `how long to Valletta by 6pm?` → the ETA check
+- `is it bad out?` → traffic
+
+When it isn't sure what you meant it says nothing rather than guessing — a wrong guess
+costs an API request. *(Idea, not built: an optional LLM hook behind the same parser
+would widen the phrasing it understands, at the cost of the no-dependency promise.)*
+
 Routing uses free OSM services (OSRM; Nominatim for place names, cached). The
 location button needs a **direct chat** with the bot; in groups share manually. For
 location features, disable the bot's privacy mode: @BotFather → `/setprivacy` →
@@ -130,6 +142,7 @@ then load with `launchctl`/`systemctl` (instructions in each file's comments).
 - `src/waze-api.js` — OpenWeb Ninja API client + alert normalization
 - `src/config.js` — config.json + .env loading
 - `src/waze.js` — filtering, dedup, message formatting
+- `src/nl.js` — plain-English → command parsing (rules only, no model calls)
 - `src/geo.js`, `src/routing.js`, `src/geocode.js` — haversine/route matching, OSRM, Nominatim
 - `src/sharedrive.js` — Waze share-drive link reader
 - `src/telegram.js`, `src/state.js` — Telegram client, monitor-mode dedup store
