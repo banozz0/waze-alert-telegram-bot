@@ -1,6 +1,6 @@
 {
   "name": "waze-alert-telegram-bot",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Self-hostable Telegram bot + CLI for live Waze alerts (police, accidents, jams) in your area — powered by the OpenWeb Ninja Waze API.",
   "main": "src/bot.js",
   "bin": {

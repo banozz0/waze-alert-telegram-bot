@@ -40,34 +40,70 @@ function pointToSegment(p, a, b) {
   return { dist: Math.hypot(cx, cy), t };
 }
 
+// Cumulative distance (m) to each vertex of a route ([[lon,lat],...]).
+function cumulative(route) {
+  const cum = [0];
+  for (let i = 1; i < route.length; i++) {
+    cum[i] = cum[i - 1] + haversine(route[i - 1][1], route[i - 1][0], route[i][1], route[i][0]);
+  }
+  return cum;
+}
+
+// Closest approach of one point to the route: { dist } in m and { alongM } — how far
+// along the route that closest spot sits.
+function nearestOnRoute(p, route, cum) {
+  let best = Infinity, bestAlong = 0;
+  for (let i = 1; i < route.length; i++) {
+    const a = { lon: route[i - 1][0], lat: route[i - 1][1] };
+    const b = { lon: route[i][0], lat: route[i][1] };
+    const { dist, t } = pointToSegment(p, a, b);
+    if (dist < best) {
+      best = dist;
+      bestAlong = cum[i - 1] + t * (cum[i] - cum[i - 1]);
+    }
+  }
+  return { dist: best, alongM: bestAlong };
+}
+
 // route = array of [lon, lat] (OSRM/GeoJSON order). Returns matched alerts within
 // thresholdM of the route, each tagged with alongKm (how far along the route it sits),
 // sorted by alongKm (the order you'll encounter them).
 function matchAlertsToRoute(route, alerts, thresholdM = 180) {
   if (!route || route.length < 2) return [];
-  // cumulative distance to each vertex
-  const cum = [0];
-  for (let i = 1; i < route.length; i++) {
-    cum[i] = cum[i - 1] + haversine(route[i - 1][1], route[i - 1][0], route[i][1], route[i][0]);
-  }
+  const cum = cumulative(route);
   const out = [];
   for (const al of alerts) {
     const p = { lat: al.location && al.location.y, lon: al.location && al.location.x };
     if (p.lat == null) continue;
-    let best = Infinity, bestAlong = 0;
-    for (let i = 1; i < route.length; i++) {
-      const a = { lon: route[i - 1][0], lat: route[i - 1][1] };
-      const b = { lon: route[i][0], lat: route[i][1] };
-      const { dist, t } = pointToSegment(p, a, b);
-      if (dist < best) {
-        best = dist;
-        const segLen = cum[i] - cum[i - 1];
-        bestAlong = cum[i - 1] + t * segLen;
-      }
-    }
-    if (best <= thresholdM) out.push({ ...al, _distM: Math.round(best), alongKm: bestAlong / 1000 });
+    const { dist, alongM } = nearestOnRoute(p, route, cum);
+    if (dist <= thresholdM) out.push({ ...al, _distM: Math.round(dist), alongKm: alongM / 1000 });
   }
   return out.sort((a, b) => a.alongKm - b.alongKm);
 }
 
-module.exports = { haversine, bearing, angleDiff, pointToSegment, matchAlertsToRoute };
+// Jams are polylines, not points: line = [{lat,lon},...]. A jam counts once if ANY
+// sampled point of its line comes within thresholdM of the route. Sampling every
+// `step`-th point (plus always the last) keeps long jam lines cheap without missing one.
+function matchJamsToRoute(route, jams, thresholdM = 120, step = 3) {
+  if (!route || route.length < 2) return [];
+  const cum = cumulative(route);
+  const out = [];
+  for (const j of jams || []) {
+    const line = j.line || [];
+    const idx = [];
+    for (let k = 0; k < line.length; k += step) idx.push(k);
+    if (line.length && idx[idx.length - 1] !== line.length - 1) idx.push(line.length - 1);
+    let best = Infinity, bestAlong = 0;
+    for (const k of idx) {
+      const pt = line[k];
+      if (!pt || pt.lat == null) continue;
+      const { dist, alongM } = nearestOnRoute({ lat: pt.lat, lon: pt.lon }, route, cum);
+      if (dist < best) { best = dist; bestAlong = alongM; }
+      if (best <= thresholdM) break; // on the route — where you meet it is what matters
+    }
+    if (best <= thresholdM) out.push({ ...j, _distM: Math.round(best), alongKm: bestAlong / 1000 });
+  }
+  return out.sort((a, b) => a.alongKm - b.alongKm);
+}
+
+module.exports = { haversine, bearing, angleDiff, pointToSegment, matchAlertsToRoute, matchJamsToRoute };

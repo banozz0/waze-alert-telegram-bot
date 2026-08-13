@@ -183,12 +183,56 @@ function formatSnapshot(alerts, now, areaName, dataAt) {
   return lines.join('\n');
 }
 
-// Message for /route: police that sit on the driving route, in encounter order.
-function formatRoute(matched, routeInfo, destName) {
-  const head = `🛣️ <b>Route to ${esc(destName)}</b> — ${routeInfo.distanceKm.toFixed(1)} km, ~${Math.round(routeInfo.durationMin)} min`;
-  if (!matched.length) return `${head}\n\n✅ No police on your route. Clear run!`;
+// Generic list for one kind of alert (/accidents, /closures): freshest first, duplicates
+// merged. `empty` is sent verbatim when there's nothing — say so, don't fake a list.
+function formatAlertList(alerts, now, { title, empty, dataAt, limit = 10 }) {
+  if (!alerts.length) return empty;
+  const merged = dedupeByLocation(alerts).sort((a, b) => (b.pubMillis || 0) - (a.pubMillis || 0));
+  const lines = [`${title} — ${merged.length} now`, `<i>as of ${hhmm(dataAt || now)}</i>`, ''];
+  for (const a of merged.slice(0, limit)) {
+    const [emoji, label] = describe(a);
+    const { lat, lon } = latLon(a);
+    const bits = [];
+    const age = ageString(a.pubMillis, now);
+    if (age) bits.push(isFresh(a, now) ? `🆕 ${age}` : age);
+    if (a.nThumbsUp) bits.push(`👍${a.nThumbsUp}`);
+    if (a._count > 1) bits.push(`${a._count} reports`);
+    const meta = bits.length ? ` · ${bits.join(' · ')}` : '';
+    const link = lat != null ? ` <a href="${wazeLink(lat, lon)}">🗺️</a>` : '';
+    // the subtype is the only thing the emoji doesn't already say (major vs minor, etc.)
+    lines.push(`${emoji} ${a.subtype ? `${esc(label)} · ` : ''}${whereLabel(a)}${meta}${link}`);
+  }
+  if (merged.length > limit) lines.push(`…and ${merged.length - limit} more`);
+  return lines.join('\n');
+}
+
+// One jam: "🐢 <b>Street</b>, Town — 1.2 km at 8 km/h (+5 min)".
+function formatJamLine(j) {
+  const parts = [j.street, j.city].filter(Boolean);
+  const where = parts.length ? `<b>${esc(parts[0])}</b>${parts[1] ? `, ${esc(parts[1])}` : ''}` : 'unnamed road';
+  const delay = j.delaySec > 0 ? `+${Math.max(1, Math.round(j.delaySec / 60))} min` : 'blocked';
+  return `🐢 ${where} — ${((j.lengthM || 0) / 1000).toFixed(1)} km at ${Math.round(j.speedKmh || 0)} km/h (${delay})`;
+}
+
+// Message for /jams: worst delay first.
+function formatJams(jams, areaName, dataAt, limit = 10) {
+  if (!jams.length) return `✅ No traffic jams in ${esc(areaName)} right now. Roads are moving.`;
+  const sorted = [...jams].sort((a, b) => (b.delaySec || 0) - (a.delaySec || 0));
+  const lines = [
+    `🐢 <b>Traffic in ${esc(areaName)} — ${sorted.length} jam${sorted.length === 1 ? '' : 's'}</b>`,
+    `<i>as of ${hhmm(dataAt || Date.now())}</i>`,
+    '',
+  ];
+  for (const j of sorted.slice(0, limit)) lines.push(formatJamLine(j));
+  if (sorted.length > limit) lines.push(`…and ${sorted.length - limit} more`);
+  return lines.join('\n');
+}
+
+// The "police on your way" block — shared by /route and /eta so they can't drift apart.
+function policeLines(matched) {
+  if (!matched.length) return ['', '✅ No police on your route. Clear run!'];
   const merged = dedupeByLocation(matched).sort((a, b) => a.alongKm - b.alongKm);
-  const lines = [head, '', `⚠️ <b>${merged.length} police on your way:</b>`];
+  const lines = ['', `⚠️ <b>${merged.length} police on your way:</b>`];
   merged.forEach((a, i) => {
     const { lat, lon } = latLon(a);
     const bits = [`in ~${a.alongKm.toFixed(1)} km`];
@@ -197,7 +241,27 @@ function formatRoute(matched, routeInfo, destName) {
     const link = lat != null ? ` <a href="${wazeLink(lat, lon)}">🗺️</a>` : '';
     lines.push(`${i + 1}. ${policeIcon(a)} ${whereLabel(a)} · ${bits.join(' · ')}${link}`);
   });
-  return lines.join('\n');
+  return lines;
+}
+
+// Message for /route: police that sit on the driving route, in encounter order.
+// delayMin (jams on the route) is folded into the header when there is any.
+function formatRoute(matched, routeInfo, destName, delayMin = 0) {
+  const base = Math.round(routeInfo.durationMin);
+  const time = delayMin >= 1 ? `~${base + delayMin} min (${base} + ${delayMin} min traffic)` : `~${base} min`;
+  const head = `🛣️ <b>Route to ${esc(destName)}</b> — ${routeInfo.distanceKm.toFixed(1)} km, ${time}`;
+  return [head, ...policeLines(matched)].join('\n');
+}
+
+// Message for /eta: how long it takes right now, and when to leave to land on time.
+function formatEta(matched, destName, plan) {
+  const lines = [`🛣️ <b>To ${esc(destName)}</b> — ≈${plan.totalMin} min right now (${plan.baseMin} min + ${plan.delayMin} min traffic)`];
+  if (plan.targetMs) {
+    lines.push(plan.late
+      ? `⏰ You're already late — leaving now gets you there ~${hhmm(plan.arriveMs)}`
+      : `⏰ Leave by ${hhmm(plan.leaveByMs)} to arrive by ${hhmm(plan.targetMs)}`);
+  }
+  return [...lines, ...policeLines(matched)].join('\n');
 }
 
 // Message for a live proximity warning (single nearby alert).
@@ -232,4 +296,4 @@ function filterPolice(alerts, config, now) {
   return alerts.filter((a) => passesFilter(a, policeCfg, now));
 }
 
-module.exports = { describe, formatMessage, formatSnapshot, formatRoute, formatProximity, policeIcon, whereLabel, isFresh, hhmm, dedupeByLocation, passesFilter, filterPolice, latLon, ageString };
+module.exports = { describe, formatMessage, formatSnapshot, formatAlertList, formatJamLine, formatJams, formatRoute, formatEta, formatProximity, policeIcon, whereLabel, isFresh, hhmm, dedupeByLocation, passesFilter, filterPolice, latLon, ageString };

@@ -1,7 +1,10 @@
 // Traffic Alert — ON-DEMAND Telegram command bot (police, in your configured area).
 // Commands:
 //   /police (/check, /p)  -> current police snapshot
+//   /accidents /closures  -> current accidents / road closures
+//   /jams (/traffic, /j)  -> current jams, worst delay first
 //   /route <place>        -> share location, get police on your driving route
+//   /eta <place> [at HH:MM] -> share location, get the drive time WITH traffic + leave-by
 //   live location         -> warns you about police ahead as you drive (liveWarnRadiusKm)
 //   /stop                 -> end live mode / cancel
 //   /help
@@ -15,6 +18,8 @@ const routing = require('./routing');
 const sharedrive = require('./sharedrive');
 const geo = require('./geo');
 const waze = require('./waze');
+const eta = require('./eta');
+const usage = require('./usage');
 
 const NEAR_RADIUS_M = 3000;
 const POLICE_CACHE_MS = 180000;
@@ -37,12 +42,14 @@ async function main() {
   geocode.configure(cfg.area);
 
   const HELP =
-    `🚦 <b>Traffic Alert</b> — on-demand police for ${area}.\n\n` +
+    `🚦 <b>Traffic Alert</b> — on-demand traffic for ${area}.\n\n` +
     `• <b>/police</b> — police active right now\n` +
+    `• <b>/jams</b> · <b>/accidents</b> · <b>/closures</b> — what's slowing the roads down\n` +
     `• <b>/route &lt;place&gt;</b> — e.g. <code>/route Marsaxlokk</code>, then share your location → police on your route\n` +
+    `• <b>/eta &lt;place&gt; [at HH:MM]</b> — e.g. <code>/eta Valletta at 18:00</code>: how long it takes right now (traffic included), and when to leave\n` +
     `• <b>Share a Live Location</b> (📎 → Location → Share Live) — warns about police within ~${WARN_RADIUS_M / 1000} km <b>ahead</b> as you drive\n` +
     `• <b>/stop</b> — end live mode / cancel\n\n` +
-    `In a group, after /route just share your location manually (📎 → Location). The one-tap button works if you DM me.`;
+    `In a group, after /route or /eta just share your location manually (📎 → Location). The one-tap button works if you DM me.`;
 
   function blockedMsg(err) {
     if (err && err.kind === 'quota') return `⚠️ The Waze API quota for this month is used up. Top up or wait for the reset — see the README's quota section.`;
@@ -51,63 +58,108 @@ async function main() {
   }
 
   // ---- shared, serialized Waze access with caching ----
-  // Every fetch spends API quota, so reuse a recent good result for 3 min
-  // (covers "check, then route") and never fetch concurrently.
+  // Every fetch spends API quota, so one fetch serves everything (police, accidents,
+  // closures, jams): reuse a recent good result for 3 min (covers "check, then route")
+  // and never fetch concurrently.
   const CACHE_TTL = 180000;   // reuse a good result for 3 min
   const ERROR_TTL = 60000;    // after a failure, don't re-hit the API for 1 min
+  const empty = () => ({ police: [], alerts: [], jams: [] }); // fresh arrays — never hand out a shared one
   let collectLock = Promise.resolve();
-  let cache = { at: 0, police: [], error: null };
+  let cache = { at: 0, ...empty(), error: null };
 
-  function collectPolice() {
+  function collect() {
     const run = collectLock.then(async () => {
       const now = Date.now();
-      if (!cache.error && cache.at && now - cache.at < CACHE_TTL) return { police: cache.police, cached: true, at: cache.at };
-      if (cache.error && now - cache.at < ERROR_TTL) return { police: [], blocked: true, error: cache.error };
+      if (!cache.error && cache.at && now - cache.at < CACHE_TTL) return { ...cache, cached: true };
+      if (cache.error && now - cache.at < ERROR_TTL) return { ...empty(), blocked: true, error: cache.error };
       try {
-        const { alerts } = await wazeApi.fetchArea(cfg.apiKey, cfg.area.bbox, log);
+        const { alerts, jams } = await wazeApi.fetchArea(cfg.apiKey, cfg.area.bbox, log);
         const police = waze.filterPolice(alerts, cfg, Date.now());
         await geocode.enrich(police); // fills locality only where the API gave no city
-        cache = { at: Date.now(), police, error: null };
-        return { police, at: cache.at };
+        cache = { at: Date.now(), police, alerts, jams, error: null };
+        return { ...cache };
       } catch (e) {
         log('[waze-api]', e.kind || 'error', e.message);
-        cache = { at: Date.now(), police: [], error: e };
-        return { police: [], blocked: true, error: e };
+        cache = { at: Date.now(), ...empty(), error: e };
+        return { ...empty(), blocked: true, error: e };
       }
     });
     collectLock = run.catch(() => {});
     return run;
   }
 
-  const routeSessions = new Map(); // chatId -> { stage, destName, destCoord }
+  // /accidents and /closures: same fetch, one alert type each.
+  const KINDS = {
+    accidents: { type: 'ACCIDENT', ack: '🔍 Checking Waze for accidents…', title: `💥 <b>Accidents in ${area}</b>`, empty: `✅ No accidents reported in ${area} right now.` },
+    closures: { type: 'ROAD_CLOSED', ack: '🔍 Checking Waze for road closures…', title: `⛔ <b>Road closures in ${area}</b>`, empty: `✅ No road closures reported in ${area} right now.` },
+  };
+
+  const routeSessions = new Map(); // chatId -> { stage, mode, targetMs, destName, destCoord }
   const liveSessions = new Map();  // chatId -> { warned:Set, police:[], policeTs, lastPos }
 
   // ---------- handlers ----------
+  // Handlers return false when the user didn't actually get their answer — that's what
+  // the usage log records as ok:false.
   async function handlePolice(chatId) {
     await tg.sendMessage('🔍 Checking Waze for police…', { chatId });
     try {
-      const { police, blocked, error, at } = await collectPolice();
-      if (blocked) return void tg.sendMessage(blockedMsg(error), { chatId });
+      const { police, blocked, error, at } = await collect();
+      if (blocked) { await tg.sendMessage(blockedMsg(error), { chatId }); return false; }
       await tg.sendMessage(waze.formatSnapshot(police, Date.now(), area, at), { chatId });
       log(`/police -> ${police.length} police, replied to ${chatId}`);
-    } catch (e) { log('handlePolice', e.message); await tg.sendMessage('⚠️ Error checking Waze. Try again shortly.', { chatId }).catch(() => {}); }
+    } catch (e) { log('handlePolice', e.message); await tg.sendMessage('⚠️ Error checking Waze. Try again shortly.', { chatId }).catch(() => {}); return false; }
   }
 
-  async function startRoute(chatId, arg) {
-    if (arg) return setRouteDest(chatId, arg);
-    routeSessions.set(chatId, { stage: 'awaiting_dest' });
+  // /accidents, /closures — same cached fetch as /police, so they cost no extra quota.
+  async function handleKind(chatId, kind) {
+    const k = KINDS[kind];
+    await tg.sendMessage(k.ack, { chatId });
+    try {
+      const { alerts, blocked, error, at } = await collect();
+      if (blocked) { await tg.sendMessage(blockedMsg(error), { chatId }); return false; }
+      const picked = alerts.filter((a) => a.type === k.type);
+      await tg.sendMessage(waze.formatAlertList(picked, Date.now(), { title: k.title, empty: k.empty, dataAt: at }), { chatId });
+      log(`/${kind} -> ${picked.length} of ${alerts.length} alerts, replied to ${chatId}`);
+    } catch (e) { log(`handle ${kind}`, e.message); await tg.sendMessage('⚠️ Error checking Waze. Try again shortly.', { chatId }).catch(() => {}); return false; }
+  }
+
+  async function handleJams(chatId) {
+    await tg.sendMessage('🔍 Checking Waze for traffic…', { chatId });
+    try {
+      const { jams, blocked, error, at } = await collect();
+      if (blocked) { await tg.sendMessage(blockedMsg(error), { chatId }); return false; }
+      await tg.sendMessage(waze.formatJams(jams, area, at), { chatId });
+      log(`/jams -> ${jams.length} jams, replied to ${chatId}`);
+    } catch (e) { log('handleJams', e.message); await tg.sendMessage('⚠️ Error checking Waze. Try again shortly.', { chatId }).catch(() => {}); return false; }
+  }
+
+  async function startRoute(chatId, arg, opts = {}) {
+    if (arg) return setRouteDest(chatId, arg, opts);
+    routeSessions.set(chatId, { stage: 'awaiting_dest', ...opts });
     await tg.sendMessage(`🛣️ Where are you headed? Reply with a place in ${area}.`, { chatId });
   }
 
-  async function setRouteDest(chatId, destText) {
+  // "/eta Valletta at 18:00" — same location flow as /route, plus a target arrival time.
+  async function startEta(chatId, arg) {
+    const m = /^(?:(.*?)\s+)?at\s+(.+)$/i.exec(arg);
+    let place = arg, targetMs = null;
+    if (m) {
+      targetMs = eta.parseTime(m[2]);
+      if (targetMs) place = (m[1] || '').trim();
+      else if (/\d/.test(m[2])) return tg.sendMessage(`I can't read the time “${m[2]}”. Try <code>18:00</code>, <code>1800</code>, <code>6pm</code> or <code>6:30pm</code>.`, { chatId });
+    }
+    return startRoute(chatId, place, { mode: 'eta', targetMs });
+  }
+
+  async function setRouteDest(chatId, destText, opts = {}) {
     if (/https?:\/\//i.test(destText) || destText.length > 60) {
-      routeSessions.set(chatId, { stage: 'awaiting_dest' });
+      routeSessions.set(chatId, { stage: 'awaiting_dest', ...opts });
       return tg.sendMessage('That looks like a link, not a place. Just send a place name — e.g. <code>airport</code>, <code>Gudja</code>, or <code>Marsaxlokk</code>.', { chatId });
     }
     await tg.sendMessage(`📍 Looking up “${destText}”…`, { chatId });
     const d = await geocode.forward(destText);
     if (!d) { routeSessions.delete(chatId); return tg.sendMessage(`Couldn't find “${destText}” in ${area}. Try again: /route &lt;place&gt;`, { chatId }); }
-    routeSessions.set(chatId, { stage: 'awaiting_location', destName: d.name, destCoord: { lat: d.lat, lon: d.lon } });
+    routeSessions.set(chatId, { stage: 'awaiting_location', destName: d.name, destCoord: { lat: d.lat, lon: d.lon }, ...opts });
     // The one-tap request_location button is private-chat only; in groups, ask for a manual share.
     if (chatId > 0) {
       await tg.sendMessage(`Heading to <b>${d.name}</b>. Tap the button to share where you are 👇`, { chatId, reply_markup: LOC_KEYBOARD });
@@ -117,17 +169,24 @@ async function main() {
   }
 
   async function computeRoute(chatId, origin, session) {
+    const isEta = session.mode === 'eta';
     await tg.sendMessage('🔍 Plotting your route and checking Waze…', { chatId, reply_markup: REMOVE_KEYBOARD });
     try {
-      const [route, res] = await Promise.all([routing.route(origin, session.destCoord), collectPolice()]);
+      const [route, res] = await Promise.all([routing.route(origin, session.destCoord), collect()]);
       if (res.blocked) {
         const km = route.distanceKm.toFixed(1), min = Math.round(route.durationMin);
-        return void tg.sendMessage(`🛣️ Route to <b>${session.destName}</b> — ${km} km, ~${min} min.\n${blockedMsg(res.error)}`, { chatId });
+        await tg.sendMessage(`🛣️ Route to <b>${session.destName}</b> — ${km} km, ~${min} min.\n${blockedMsg(res.error)}`, { chatId });
+        return false;
       }
       const matched = geo.matchAlertsToRoute(route.coords, res.police, 180);
-      await tg.sendMessage(waze.formatRoute(matched, route, session.destName), { chatId });
-      log(`/route -> ${session.destName}: ${matched.length} on route of ${res.police.length} police`);
-    } catch (e) { log('computeRoute', e.message); await tg.sendMessage(`⚠️ Couldn't plot that route (${e.message}). Try a different destination.`, { chatId }).catch(() => {}); }
+      const onRoute = geo.matchJamsToRoute(route.coords, res.jams);
+      const delayMin = eta.delayMin(onRoute);
+      const msg = isEta
+        ? waze.formatEta(matched, session.destName, eta.plan(route.durationMin, delayMin, session.targetMs))
+        : waze.formatRoute(matched, route, session.destName, delayMin);
+      await tg.sendMessage(msg, { chatId });
+      log(`/${isEta ? 'eta' : 'route'} -> ${session.destName}: ${matched.length} on route of ${res.police.length} police, ${onRoute.length} jams (+${delayMin} min)`);
+    } catch (e) { log('computeRoute', e.message); await tg.sendMessage(`⚠️ Couldn't plot that route (${e.message}). Try a different destination.`, { chatId }).catch(() => {}); return false; }
   }
 
   // Paste a Waze share-drive link -> read the REAL Waze route + ETA, list police on it.
@@ -135,24 +194,25 @@ async function main() {
     await tg.sendMessage('🚗 Reading your Waze drive…', { chatId });
     let info;
     try { info = await sharedrive.getDriverInfo(token); }
-    catch (e) { return void tg.sendMessage(`Couldn't read that drive (${e.message}). Is it still active?`, { chatId }); }
+    catch (e) { await tg.sendMessage(`Couldn't read that drive (${e.message}). Is it still active?`, { chatId }); return false; }
     const destName = [info.dest.street, info.dest.city].filter(Boolean).join(', ') || 'your destination';
-    if (!info.route || info.route.length < 2) return void tg.sendMessage(`🚗 Drive to <b>${destName}</b> — no route yet, try again in a few seconds.`, { chatId });
-    const { police, blocked, error } = await collectPolice();
-    if (blocked) return void tg.sendMessage(blockedMsg(error), { chatId });
+    if (!info.route || info.route.length < 2) { await tg.sendMessage(`🚗 Drive to <b>${destName}</b> — no route yet, try again in a few seconds.`, { chatId }); return false; }
+    const { police, jams, blocked, error } = await collect();
+    if (blocked) { await tg.sendMessage(blockedMsg(error), { chatId }); return false; }
     const matched = geo.matchAlertsToRoute(info.route, police, 180);
     let m = 0;
     for (let i = 1; i < info.route.length; i++) m += geo.haversine(info.route[i - 1][1], info.route[i - 1][0], info.route[i][1], info.route[i][0]);
     const routeInfo = { distanceKm: m / 1000, durationMin: info.etaSec ? info.etaSec / 60 : (m / 1000) * 1.2 };
+    // Waze's own ETA already prices in the traffic, so don't add the jam delay on top here.
     await tg.sendMessage(waze.formatRoute(matched, routeInfo, destName), { chatId });
-    log(`/drive -> ${destName}: ${matched.length} on route of ${police.length} police`);
+    log(`/drive -> ${destName}: ${matched.length} on route of ${police.length} police, ${geo.matchJamsToRoute(info.route, jams).length} jams`);
   }
 
   async function policeNear(chatId, pos, opts = {}) {
     if (opts.ack !== false) await tg.sendMessage('🔍 Checking police near you…', { chatId });
     try {
-      const { police, blocked, error, at } = await collectPolice();
-      if (blocked) return void tg.sendMessage(blockedMsg(error), { chatId });
+      const { police, blocked, error, at } = await collect();
+      if (blocked) { await tg.sendMessage(blockedMsg(error), { chatId }); return false; }
       const now = Date.now();
       const near = police
         .map((a) => ({ ...a, _distM: Math.round(geo.haversine(pos.lat, pos.lon, a.location.y, a.location.x)) }))
@@ -168,7 +228,7 @@ async function main() {
         lines.push(`${waze.policeIcon(a)} ${waze.whereLabel(a)} · ${fresh}${dist}${extra} <a href="https://waze.com/ul?ll=${a.location.y}%2C${a.location.x}&navigate=yes">🗺️</a>`);
       }
       await tg.sendMessage(lines.join('\n'), { chatId });
-    } catch (e) { log('policeNear', e.message); await tg.sendMessage('⚠️ Error checking Waze. Try again shortly.', { chatId }).catch(() => {}); }
+    } catch (e) { log('policeNear', e.message); await tg.sendMessage('⚠️ Error checking Waze. Try again shortly.', { chatId }).catch(() => {}); return false; }
   }
 
   async function startLive(chatId, pos) {
@@ -191,7 +251,7 @@ async function main() {
     if (Date.now() - sess.policeTs > POLICE_CACHE_MS) {
       sess.policeTs = Date.now(); // optimistic, so overlapping updates don't double-collect
       try {
-        const { police, blocked } = await collectPolice();
+        const { police, blocked } = await collect();
         if (!blocked) sess.police = police; // on a block, keep the last good set rather than going silent-clear
       } catch (e) { log('live collect', e.message); }
     }
@@ -215,30 +275,39 @@ async function main() {
     await tg.sendMessage(wasLive ? '🔴 Live mode off. Stay safe.' : 'Cancelled.', { chatId, reply_markup: REMOVE_KEYBOARD });
   }
 
+  // usage.track logs one usage.jsonl line per served command. /route and /eta are logged
+  // when the answer lands (after the location share), not when the command is typed.
   async function onText(chatId, text) {
     // a pasted Waze "share drive" link -> follow the real route
     if (/a=share_drive|[?&]sd=/.test(text)) {
       const token = sharedrive.parseToken(text);
-      if (token) return void handleDrive(chatId, token);
+      if (token) return void usage.track('drive', 'telegram', () => handleDrive(chatId, token));
     }
     const cmd = text.split(/\s+/)[0].toLowerCase().replace(/@.*$/, '');
     const arg = text.includes(' ') ? text.slice(text.indexOf(' ') + 1).trim() : '';
-    if (['/police', '/check', '/p'].includes(cmd)) return void handlePolice(chatId);
+    if (['/police', '/check', '/p'].includes(cmd)) return void usage.track('police', 'telegram', () => handlePolice(chatId));
+    if (['/accidents', '/crashes'].includes(cmd)) return void usage.track('accidents', 'telegram', () => handleKind(chatId, 'accidents'));
+    if (['/closures', '/closed'].includes(cmd)) return void usage.track('closures', 'telegram', () => handleKind(chatId, 'closures'));
+    if (['/jams', '/traffic', '/j'].includes(cmd)) return void usage.track('jams', 'telegram', () => handleJams(chatId));
     if (cmd === '/route') return void startRoute(chatId, arg);
-    if (cmd === '/stop' || cmd === '/cancel') return void stop(chatId);
-    if (['/start', '/help'].includes(cmd)) return void tg.sendMessage(HELP, { chatId, reply_markup: REMOVE_KEYBOARD });
+    if (cmd === '/eta') return void startEta(chatId, arg);
+    if (cmd === '/stop' || cmd === '/cancel') return void usage.track('stop', 'telegram', () => stop(chatId));
+    if (['/start', '/help'].includes(cmd)) return void usage.track('help', 'telegram', () => tg.sendMessage(HELP, { chatId, reply_markup: REMOVE_KEYBOARD }));
     if (text.startsWith('/')) return; // unknown command
     const s = routeSessions.get(chatId);
-    if (s && s.stage === 'awaiting_dest') return void setRouteDest(chatId, text);
+    if (s && s.stage === 'awaiting_dest') return void setRouteDest(chatId, text, { mode: s.mode, targetMs: s.targetMs });
   }
 
   async function onLocation(chatId, location, isEdit) {
     const pos = { lat: location.latitude, lon: location.longitude };
-    if (location.live_period) return void startLive(chatId, pos);     // user began sharing live location
+    if (location.live_period) return void usage.track('live', 'telegram', () => startLive(chatId, pos)); // user began sharing live location
     if (isEdit && liveSessions.has(chatId)) return void onLiveUpdate(chatId, pos); // live update tick
     const s = routeSessions.get(chatId);
-    if (s && s.stage === 'awaiting_location') { routeSessions.delete(chatId); return void computeRoute(chatId, pos, s); }
-    return void policeNear(chatId, pos); // bare location share -> police near you
+    if (s && s.stage === 'awaiting_location') {
+      routeSessions.delete(chatId);
+      return void usage.track(s.mode === 'eta' ? 'eta' : 'route', 'telegram', () => computeRoute(chatId, pos, s));
+    }
+    return void usage.track('near', 'telegram', () => policeNear(chatId, pos)); // bare location share -> police near you
   }
 
   // ---------- startup ----------
@@ -257,7 +326,7 @@ async function main() {
       res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok');
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
         log(`[webhook] ping ${lat.toFixed(4)},${lon.toFixed(4)}`);
-        policeNear(cfg.telegram.chatId, { lat, lon }, { ack: false });
+        usage.track('near', 'webhook', () => policeNear(cfg.telegram.chatId, { lat, lon }, { ack: false }));
       }
     }).listen(wh.port || 8787, () => log(`[webhook] listening on :${wh.port || 8787} — GET /ping?token=…&lat=…&lon=…`));
   } else {

@@ -1,9 +1,9 @@
 # Traffic Alert 🚦 — Waze alerts for your area, on Telegram and the CLI
 
 Text the bot **`/police`** and it replies with the police reports active in your area
-right now — plus `/route` checks, live-location warnings while you drive, and a
-`waze-alerts` CLI for your terminal. Self-hostable anywhere Node runs (Mac, Linux,
-Raspberry Pi, VPS).
+right now — plus jams, accidents and closures, `/route` and `/eta` checks that price in
+the traffic on your way, live-location warnings while you drive, and a `waze-alerts` CLI
+for your terminal. Self-hostable anywhere Node runs (Mac, Linux, Raspberry Pi, VPS).
 
 ```
 🚓 Police in Malta — 2 now
@@ -66,8 +66,16 @@ npm start                        # listens for commands until stopped
 
 - **`/police`** (`/check`, `/p`) — police active now: street, town, 👍 confirmations,
   hidden-police flag 🫥, duplicates merged.
+- **`/jams`** (`/traffic`, `/j`), **`/accidents`**, **`/closures`** — what's slowing the
+  roads down right now: jams worst-delay first with length, speed and delay. These read
+  the same fetch as `/police`, so they cost **no extra API requests**.
 - **`/route <place>`** — e.g. `/route Marsaxlokk`: share your location, get only the
-  police **on your driving route**, in order, with distance.
+  police **on your driving route**, in order, with distance. The header now says what
+  the jams on that route add to your drive time.
+- **`/eta <place> [at HH:MM]`** — e.g. `/eta Valletta at 18:00`: share your location and
+  it tells you how long the drive takes *right now* (jams on the route added on top),
+  when you have to leave to arrive on time, and the police you'll pass. Times can be
+  `18:00`, `1800`, `6pm` or `6:30pm`; a time that's already gone means tomorrow.
 - **Share a Live Location** (📎 → Location → Share Live) — warns you once per trap
   within ~2.5 km **ahead of you** as you drive. `/stop` ends it.
 - **Share a one-off location** — police within 3 km of that point.
@@ -88,17 +96,22 @@ Disable, then remove & re-add the bot to the group.
 node src/cli.js police                        # or: npm run police
 node src/cli.js alerts --type ACCIDENT,HAZARD
 node src/cli.js jams
+node src/cli.js eta "Valletta" --from 35.90,14.45 --at 18:00   # drive time with traffic
 node src/cli.js police --json                 # machine-readable
 node src/cli.js police --bbox 45.40,9.04,45.55,9.28   # one-off different area (Milan)
 ```
+
+`eta` needs `--from lat,lon` — a terminal has nowhere to share a location from. `--at` is
+optional and takes the same formats as the bot (`18:00`, `1800`, `6pm`, `6:30pm`).
 
 `npm link` (or a global install) puts `waze-alerts` on your PATH.
 
 ## Quota — read this once
 
 Every data fetch = **1 API request**, and the free tier has **50–100/month** (check
-your dashboard). The bot caches results for 3 minutes, so a burst of commands costs
-one request.
+your dashboard). One fetch carries police, accidents, closures *and* jams, and the bot
+caches it for 3 minutes — so a burst of commands (`/police`, `/jams`, `/eta`, …) costs
+one request between them.
 
 - A few on-demand checks a day → free tier is fine.
 - More than that → OpenWeb Ninja's pay-as-you-go is $0.005/request (≈$1/month for
@@ -131,8 +144,10 @@ then load with `launchctl`/`systemctl` (instructions in each file's comments).
 - `src/config.js` — config.json + .env loading
 - `src/waze.js` — filtering, dedup, message formatting
 - `src/geo.js`, `src/routing.js`, `src/geocode.js` — haversine/route matching, OSRM, Nominatim
+- `src/eta.js` — target-time parsing, traffic delay, leave-by arithmetic
 - `src/sharedrive.js` — Waze share-drive link reader
 - `src/telegram.js`, `src/state.js` — Telegram client, monitor-mode dedup store
+- `src/usage.js` — appends one line per served command to `usage.jsonl` (gitignored)
 - `test/` — unit tests (`npm test`, no network needed)
 
 ## License
