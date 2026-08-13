@@ -69,6 +69,9 @@ npm start                        # listens for commands until stopped
 - **`/jams`** (`/traffic`, `/j`), **`/accidents`**, **`/closures`** — what's slowing the
   roads down right now: jams worst-delay first with length, speed and delay. These read
   the same fetch as `/police`, so they cost **no extra API requests**.
+- **`/hotspots`** (`/traps`) — where police usually sit: the spots seen on the most
+  separate days in the last 30, with the hours they tend to show up. Built from the
+  fetches you've already paid for, so it costs no API request.
 - **`/route <place>`** — e.g. `/route Marsaxlokk`: share your location, get only the
   police **on your driving route**, in order, with distance. The header now says what
   the jams on that route add to your drive time.
@@ -94,6 +97,7 @@ Disable, then remove & re-add the bot to the group.
 
 ```bash
 node src/cli.js police                        # or: npm run police
+node src/cli.js hotspots                      # usual police spots (local memory, no API request)
 node src/cli.js alerts --type ACCIDENT,HAZARD
 node src/cli.js jams
 node src/cli.js eta "Valletta" --from 35.90,14.45 --at 18:00   # drive time with traffic
@@ -143,6 +147,7 @@ then load with `launchctl`/`systemctl` (instructions in each file's comments).
 - `src/waze-api.js` — OpenWeb Ninja API client + alert normalization
 - `src/config.js` — config.json + .env loading
 - `src/waze.js` — filtering, dedup, message formatting
+- `src/hotspots.js` — police sighting memory (`hotspots.jsonl`) behind `/hotspots`
 - `src/geo.js`, `src/routing.js`, `src/geocode.js` — haversine/route matching, OSRM, Nominatim
 - `src/eta.js` — target-time parsing, traffic delay, leave-by arithmetic
 - `src/sharedrive.js` — Waze share-drive link reader

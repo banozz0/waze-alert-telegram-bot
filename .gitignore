@@ -3,6 +3,7 @@ state.json
 config.json
 geocode-cache.json
 usage.jsonl
+hotspots.jsonl
 *.log
 .DS_Store
 .env

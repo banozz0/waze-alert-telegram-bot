@@ -3,6 +3,7 @@
 //   /police (/check, /p)  -> current police snapshot
 //   /accidents /closures  -> current accidents / road closures
 //   /jams (/traffic, /j)  -> current jams, worst delay first
+//   /hotspots (/traps)    -> places police keep turning up (local memory, no API call)
 //   /route <place>        -> share location, get police on your driving route
 //   /eta <place> [at HH:MM] -> share location, get the drive time WITH traffic + leave-by
 //   live location         -> warns you about police ahead as you drive (liveWarnRadiusKm)
@@ -20,6 +21,7 @@ const geo = require('./geo');
 const waze = require('./waze');
 const eta = require('./eta');
 const usage = require('./usage');
+const hotspots = require('./hotspots');
 
 const NEAR_RADIUS_M = 3000;
 const POLICE_CACHE_MS = 180000;
@@ -45,6 +47,7 @@ async function main() {
     `🚦 <b>Traffic Alert</b> — on-demand traffic for ${area}.\n\n` +
     `• <b>/police</b> — police active right now\n` +
     `• <b>/jams</b> · <b>/accidents</b> · <b>/closures</b> — what's slowing the roads down\n` +
+    `• <b>/hotspots</b> (<b>/traps</b>) — where police usually sit, from what I've seen so far\n` +
     `• <b>/route &lt;place&gt;</b> — e.g. <code>/route Marsaxlokk</code>, then share your location → police on your route\n` +
     `• <b>/eta &lt;place&gt; [at HH:MM]</b> — e.g. <code>/eta Valletta at 18:00</code>: how long it takes right now (traffic included), and when to leave\n` +
     `• <b>Share a Live Location</b> (📎 → Location → Share Live) — warns about police within ~${WARN_RADIUS_M / 1000} km <b>ahead</b> as you drive\n` +
@@ -74,6 +77,7 @@ async function main() {
       if (cache.error && now - cache.at < ERROR_TTL) return { ...empty(), blocked: true, error: cache.error };
       try {
         const { alerts, jams } = await wazeApi.fetchArea(cfg.apiKey, cfg.area.bbox, log);
+        hotspots.record(alerts); // remember where police turn up, for /hotspots
         const police = waze.filterPolice(alerts, cfg, Date.now());
         await geocode.enrich(police); // fills locality only where the API gave no city
         cache = { at: Date.now(), police, alerts, jams, error: null };
@@ -289,6 +293,7 @@ async function main() {
     if (['/accidents', '/crashes'].includes(cmd)) return void usage.track('accidents', 'telegram', () => handleKind(chatId, 'accidents'));
     if (['/closures', '/closed'].includes(cmd)) return void usage.track('closures', 'telegram', () => handleKind(chatId, 'closures'));
     if (['/jams', '/traffic', '/j'].includes(cmd)) return void usage.track('jams', 'telegram', () => handleJams(chatId));
+    if (['/hotspots', '/traps'].includes(cmd)) return void usage.track('hotspots', 'telegram', () => tg.sendMessage(hotspots.formatReport(hotspots.report()), { chatId }).catch(() => {}));
     if (cmd === '/route') return void startRoute(chatId, arg);
     if (cmd === '/eta') return void startEta(chatId, arg);
     if (cmd === '/stop' || cmd === '/cancel') return void usage.track('stop', 'telegram', () => stop(chatId));
