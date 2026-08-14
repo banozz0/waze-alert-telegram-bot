@@ -210,7 +210,8 @@ function formatAlertList(alerts, now, { title, empty, dataAt, limit = 10 }) {
 function formatJamLine(j) {
   const parts = [j.street, j.city].filter(Boolean);
   const where = parts.length ? `<b>${esc(parts[0])}</b>${parts[1] ? `, ${esc(parts[1])}` : ''}` : 'unnamed road';
-  const delay = j.delaySec > 0 ? `+${Math.max(1, Math.round(j.delaySec / 60))} min` : 'blocked';
+  // Waze reports no delay number for standstills (delaySec -1) — say what the speed shows.
+  const delay = j.delaySec > 0 ? `+${Math.max(1, Math.round(j.delaySec / 60))} min` : j.speedKmh > 0 ? 'crawling' : 'standstill';
   return `🐢 ${where} — ${((j.lengthM || 0) / 1000).toFixed(1)} km at ${Math.round(j.speedKmh || 0)} km/h (${delay})`;
 }
 
