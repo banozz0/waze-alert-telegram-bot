@@ -163,6 +163,7 @@ then load with `launchctl`/`systemctl` (instructions in each file's comments).
 - `src/config.js` — config.json + .env loading
 - `src/waze.js` — filtering, dedup, message formatting
 - `src/hotspots.js` — police sighting memory (`hotspots.jsonl`) behind `/hotspots`
+- `src/jamlog.js` — jam retention (`jams.jsonl`), one line per jam per day
 - `src/nl.js` — plain-English → command parsing (rules only, no model calls)
 - `src/geo.js`, `src/routing.js`, `src/geocode.js` — haversine/route matching, OSRM, Nominatim
 - `src/eta.js` — target-time parsing, traffic delay, leave-by arithmetic

@@ -23,6 +23,7 @@ const routing = require('./routing');
 const eta = require('./eta');
 const usage = require('./usage');
 const hotspots = require('./hotspots');
+const jamlog = require('./jamlog');
 
 function log(...a) { console.log(new Date().toISOString().replace('T', ' ').slice(0, 19), ...a); }
 const stripHtml = (s) => s.replace(/<[^>]+>/g, '');
@@ -78,6 +79,7 @@ async function fetchWithFlags(cfg, flags) {
   const bbox = flags.bbox ? config.parseBbox(flags.bbox) : cfg.area.bbox;
   const data = await wazeApi.fetchArea(cfg.apiKey, bbox, () => {});
   hotspots.record(data.alerts); // every paid fetch feeds the hotspots memory
+  jamlog.record(data.jams);     // …and the jam log, for the road-intel sheets
   return data;
 }
 

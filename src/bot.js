@@ -22,6 +22,7 @@ const waze = require('./waze');
 const eta = require('./eta');
 const usage = require('./usage');
 const hotspots = require('./hotspots');
+const jamlog = require('./jamlog');
 const nl = require('./nl');
 
 const NEAR_RADIUS_M = 3000;
@@ -82,6 +83,7 @@ async function main() {
         const police = waze.filterPolice(alerts, cfg, Date.now());
         await geocode.enrich(police); // fills locality only where the API gave no city
         hotspots.record(alerts); // after enrich, so sightings get the locality label too
+        jamlog.record(jams);     // jams are kept too — road-intel sheets aggregate them later
         cache = { at: Date.now(), police, alerts, jams, error: null };
         return { ...cache };
       } catch (e) {
