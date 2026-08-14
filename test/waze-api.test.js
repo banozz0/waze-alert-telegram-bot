@@ -21,6 +21,7 @@ test('normalizeJam maps jam fields', () => {
   const raw = fixture.data.jams[0];
   const j = wazeApi.normalizeJam(raw);
   assert.equal(j.id, raw.jam_id);
+  assert.equal(j.blockAlertId, raw.block_alert_id || null);
   assert.equal(j.speedKmh, raw.speed_kmh);
   assert.equal(j.lengthM, raw.length_meters);
   assert.equal(j.delaySec, raw.delay_seconds);

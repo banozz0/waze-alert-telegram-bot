@@ -137,3 +137,21 @@ test('sightings outside the window and junk lines are ignored', () => {
   assert.equal(spots[0].total, 1);
   assert.equal(hotspots.report(60)[0].total, 2);
 });
+
+// Regression (Sven's 3am live test, 2026-08-14): same street twice in /hotspots.
+test('report merges same-labelled clusters but keeps unnamed spots apart', () => {
+  useFile('labelmerge', [
+    // same street+city, ~550m apart -> separate geo clusters, one printed line
+    sighting({ id: 'a', ts: at(1, 8) }),
+    sighting({ id: 'b', lat: BASE.lat + 0.005, ts: at(2, 8) }),
+    // two unnamed spots far apart -> must NOT merge into one
+    sighting({ id: 'u1', lat: FAR.lat, lon: FAR.lon, street: null, city: null, ts: at(1, 9) }),
+    sighting({ id: 'u2', lat: FAR.lat + 0.02, lon: FAR.lon, street: null, city: null, ts: at(1, 10) }),
+  ]);
+  const r = hotspots.report(30);
+  const kbira = r.filter((c) => c.street === 'Triq il-Kbira');
+  assert.equal(kbira.length, 1, 'same-labelled clusters should print once');
+  assert.equal(kbira[0].days, 2);
+  assert.equal(kbira[0].total, 2);
+  assert.equal(r.filter((c) => !c.street && !c.city).length, 2, 'unnamed spots must stay separate');
+});

@@ -214,10 +214,16 @@ function formatJamLine(j) {
   return `🐢 ${where} — ${((j.lengthM || 0) / 1000).toFixed(1)} km at ${Math.round(j.speedKmh || 0)} km/h (${delay})`;
 }
 
-// Message for /jams: worst delay first.
+// Message for /jams: worst delay first. Segments that are just the shadow of a road
+// closure (blockAlertId set) aren't traffic — they get one summary line, not the list.
 function formatJams(jams, areaName, dataAt, limit = 10) {
-  if (!jams.length) return `✅ No traffic jams in ${esc(areaName)} right now. Roads are moving.`;
-  const sorted = [...jams].sort((a, b) => (b.delaySec || 0) - (a.delaySec || 0));
+  const real = jams.filter((j) => !j.blockAlertId);
+  const shadows = jams.length - real.length;
+  const closureLine = shadows ? `⛔ ${shadows} road segment${shadows === 1 ? '' : 's'} blocked by closures — see /closures` : null;
+  if (!real.length) {
+    return `✅ No traffic jams in ${esc(areaName)} right now. Roads are moving.` + (closureLine ? `\n${closureLine}` : '');
+  }
+  const sorted = [...real].sort((a, b) => (b.delaySec || 0) - (a.delaySec || 0));
   const lines = [
     `🐢 <b>Traffic in ${esc(areaName)} — ${sorted.length} jam${sorted.length === 1 ? '' : 's'}</b>`,
     `<i>as of ${hhmm(dataAt || Date.now())}</i>`,
@@ -225,6 +231,7 @@ function formatJams(jams, areaName, dataAt, limit = 10) {
   ];
   for (const j of sorted.slice(0, limit)) lines.push(formatJamLine(j));
   if (sorted.length > limit) lines.push(`…and ${sorted.length - limit} more`);
+  if (closureLine) lines.push(closureLine);
   return lines.join('\n');
 }
 

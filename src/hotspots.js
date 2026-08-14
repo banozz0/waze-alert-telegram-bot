@@ -100,7 +100,20 @@ function report(days = 30) {
     c.total++;
     c.hours[at.getHours()]++;
   }
-  return clusters
+  // Two spots >150m apart on the same road read as duplicates on screen — merge
+  // clusters that would print the same label before ranking.
+  const byLabel = new Map();
+  let unnamed = 0;
+  for (const c of clusters) {
+    // spots with no name at all stay separate — an empty label is not an identity
+    const label = c.street || c.city ? `${c.street || ''}|${c.city || ''}` : `unnamed:${unnamed++}`;
+    const m = byLabel.get(label);
+    if (!m) { byLabel.set(label, c); continue; }
+    for (const d of c.days) m.days.add(d);
+    m.total += c.total;
+    for (let h = 0; h < 24; h++) m.hours[h] += c.hours[h];
+  }
+  return [...byLabel.values()]
     .map((c) => ({ street: c.street, city: c.city, days: c.days.size, total: c.total, hours: c.hours }))
     .sort((a, b) => b.days - a.days || b.total - a.total)
     .slice(0, 10);

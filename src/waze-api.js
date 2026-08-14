@@ -31,6 +31,7 @@ function normalizeAlert(a) {
 function normalizeJam(j) {
   return {
     id: j.jam_id,
+    blockAlertId: j.block_alert_id || null, // set when the "jam" is just the shadow of a road closure
     level: j.level,
     severity: j.severity,
     speedKmh: j.speed_kmh,

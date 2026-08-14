@@ -93,12 +93,8 @@ async function main({ cmd, flags, rest }) {
     geocode.configure(cfg.area);
     const { alerts, jams } = await fetchWithFlags(cfg, flags);
     if (cmd === 'jams') {
-      const sorted = [...jams].sort((a, b) => (b.delaySec || 0) - (a.delaySec || 0));
-      if (flags.json) return void console.log(JSON.stringify(sorted, null, 2));
-      if (!sorted.length) return void console.log(`✅ No jams in ${cfg.area.name} right now.`);
-      console.log(`🚗 ${sorted.length} jams in ${cfg.area.name}:\n`);
-      for (const j of sorted.slice(0, 25)) console.log(stripHtml(waze.formatJamLine(j)));
-      return;
+      if (flags.json) return void console.log(JSON.stringify([...jams].sort((a, b) => (b.delaySec || 0) - (a.delaySec || 0)), null, 2));
+      return void console.log(stripHtml(waze.formatJams(jams, cfg.area.name, Date.now(), 25)));
     }
     if (cmd === 'police') {
       const picked = waze.filterPolice(alerts, cfg, Date.now());

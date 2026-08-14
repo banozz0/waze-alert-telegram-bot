@@ -36,6 +36,20 @@ test('dedupeByLocation merges same-type reports within 150 m', () => {
   assert.equal(cluster.nThumbsUp, 5); // takes the best thumbs-up of the cluster
 });
 
+// Regression (Sven's 3am live test, 2026-08-14): closure shadow-segments flooded /jams.
+test('formatJams keeps closure shadows out of the list but names their count', () => {
+  const real = { id: 'r', blockAlertId: null, delaySec: 300, speedKmh: 12, lengthM: 900, street: 'Triq A', city: 'Qormi' };
+  const shadow = { id: 's', blockAlertId: 'alert-x', delaySec: null, speedKmh: 0, lengthM: 200, street: 'Triq B', city: 'Rabat' };
+  const mixed = waze.formatJams([shadow, real, { ...shadow, id: 's2' }], 'Malta', Date.now());
+  assert.match(mixed, /— 1 jam</);
+  assert.match(mixed, /Triq A/);
+  assert.doesNotMatch(mixed, /Triq B/);
+  assert.match(mixed, /2 road segments blocked by closures/);
+  const onlyShadows = waze.formatJams([shadow], 'Malta', Date.now());
+  assert.match(onlyShadows, /No traffic jams/);
+  assert.match(onlyShadows, /1 road segment blocked/);
+});
+
 test('formatEta says "tomorrow" when the target rolled past midnight', () => {
   const now = Date.now();
   const tomorrow = { baseMin: 10, delayMin: 0, totalMin: 10, arriveMs: now, targetMs: now + 26 * 3600000, leaveByMs: now + 25 * 3600000, late: false };
