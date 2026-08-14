@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.traffic-alert.hotspot-seed</string>
+
+  <!-- Feeds the /hotspots memory twice a day at rush hour: one `police` fetch per
+       firing (the CLI records sightings on every fetch). 2/day = ~60 API requests a
+       month — do NOT run this on the free tier alongside normal use; it fits the
+       pay-as-you-go plan (~$0.30/month). Adjust the Hour/Minute pairs to your rush.
+       Replace /PATH/TO/REPO and check `which node`.
+       Install:  cp deploy/hotspot-seed.launchd.plist ~/Library/LaunchAgents/
+                 launchctl load ~/Library/LaunchAgents/hotspot-seed.launchd.plist
+       Stop:     launchctl unload ~/Library/LaunchAgents/hotspot-seed.launchd.plist -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/PATH/TO/REPO/src/cli.js</string>
+    <string>police</string>
+    <string>--json</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/PATH/TO/REPO</string>
+
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>7</integer><key>Minute</key><integer>45</integer></dict>
+    <dict><key>Hour</key><integer>17</integer><key>Minute</key><integer>45</integer></dict>
+  </array>
+
+  <key>StandardOutPath</key>
+  <string>/dev/null</string>
+  <key>StandardErrorPath</key>
+  <string>/PATH/TO/REPO/seed.error.log</string>
+</dict>
+</plist>
