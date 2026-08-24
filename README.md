@@ -6,7 +6,7 @@ the traffic on your way, live-location warnings while you drive, and a `waze-ale
 for your terminal. Self-hostable anywhere Node runs (Mac, Linux, Raspberry Pi, VPS).
 
 ```
-🚓 Police in Malta — 2 now
+🚓 Police in Manhattan — 2 now
 👮‍♂️ Triq iż-Żahar, Attard · 3m ago 🗺️
 👮‍♂️ Triq il-Kbira, Qormi · 22m ago 🗺️
 ```
@@ -34,7 +34,7 @@ cd waze-alert-telegram-bot
 npm install                      # no dependencies — this just wires up the CLI
 
 cp .env.example .env             # then fill in the 3 values (see below)
-cp config.example.json config.json   # defaults are Malta — edit area.bbox for yours
+cp config.example.json config.json   # example area is Manhattan — edit area.bbox for yours
 ```
 
 The three values in `.env`:
@@ -75,7 +75,7 @@ npm start                        # listens for commands until stopped
 - **`/route <place>`** — e.g. `/route Marsaxlokk`: share your location, get only the
   police **on your driving route**, in order, with distance. The header now says what
   the jams on that route add to your drive time.
-- **`/eta <place> [at HH:MM]`** — e.g. `/eta Valletta at 18:00`: share your location and
+- **`/eta <place> [at HH:MM]`** — e.g. `/eta Midtown at 18:00`: share your location and
   it tells you how long the drive takes *right now* (jams on the route added on top),
   when you have to leave to arrive on time, and the police you'll pass. Times can be
   `18:00`, `1800`, `6pm` or `6:30pm`; a time that's already gone means tomorrow.
@@ -93,7 +93,7 @@ the common asks. It's plain pattern matching, no AI and no model calls; nothing 
 your message leaves the box.
 
 - `any cops toward Mosta?` → police on that route
-- `how long to Valletta by 6pm?` → the ETA check
+- `how long to Midtown by 6pm?` → the ETA check
 - `is it bad out?` → traffic
 
 When it isn't sure what you meant it says nothing rather than guessing — a wrong guess
@@ -112,7 +112,7 @@ node src/cli.js police                        # or: npm run police
 node src/cli.js hotspots                      # usual police spots (local memory, no API request)
 node src/cli.js alerts --type ACCIDENT,HAZARD
 node src/cli.js jams
-node src/cli.js eta "Valletta" --from 35.90,14.45 --at 18:00   # drive time with traffic
+node src/cli.js eta "Midtown" --from 40.73,-73.99 --at 18:00   # drive time with traffic
 node src/cli.js police --json                 # machine-readable
 node src/cli.js police --bbox 45.40,9.04,45.55,9.28   # one-off different area (Milan)
 ```

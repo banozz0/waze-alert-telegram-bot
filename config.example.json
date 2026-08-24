@@ -1,14 +1,14 @@
 {
   "botName": "Traffic Alert",
   "area": {
-    "name": "Malta",
+    "name": "Manhattan",
     "_comment": "bbox = the map rectangle to watch: bottom/left = south-west corner, top/right = north-east corner (decimal degrees). Grab corners from Google Maps (right-click -> copy coordinates). countryCodes (optional) restricts /route place lookups to your country. aliases (optional) map shorthands people type to real place names.",
-    "bbox": { "bottom": 35.78, "left": 14.18, "top": 36.09, "right": 14.58 },
-    "countryCodes": "mt",
+    "bbox": { "bottom": 40.70, "left": -74.02, "top": 40.80, "right": -73.93 },
+    "countryCodes": "us",
     "aliases": {
-      "airport": "Malta International Airport",
-      "uni": "University of Malta",
-      "hospital": "Mater Dei Hospital"
+      "airport": "LaGuardia Airport",
+      "uni": "Columbia University",
+      "hospital": "Mount Sinai Hospital"
     }
   },
   "_comment_alertTypes": "alertTypes/includeJams apply to MONITOR mode pushes only — /police and the police features are always police-only, and `waze-alerts alerts` uses --type.",
