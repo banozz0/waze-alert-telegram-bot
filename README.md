@@ -151,7 +151,9 @@ closing the terminal and only runs when you say so. `./bot stop`, `./bot status`
 
 **Always-on (starts at boot/login):** ready-made service files are in
 [`deploy/`](deploy/) — `traffic-alert.launchd.plist` for macOS,
-`traffic-alert.service` for Linux/systemd. Edit the `/PATH/TO/REPO` placeholders,
+`traffic-alert.service` for Linux/systemd, and `hotspot-seed.launchd.plist` — an
+optional twice-daily job that seeds the hotspot memory during rush hours (~60
+requests/month, errors to `seed.error.log`). Edit the `/PATH/TO/REPO` placeholders,
 then load with `launchctl`/`systemctl` (instructions in each file's comments).
 
 ## Repo layout
